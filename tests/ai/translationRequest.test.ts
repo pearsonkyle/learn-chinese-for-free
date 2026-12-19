@@ -107,3 +107,38 @@ describe('translation task following a pasted document', () => {
     expect(translationRequest('Task: Translate the title into English.')).toBeUndefined();
   });
 });
+
+describe('fields in repeated records', () => {
+  const rows =
+    '[A-10] Name: Vega. 说明：凌晨3:30升起。\r\n[A-1] Name: Sirius. 说明：不要打开笔记。';
+  it.each([
+    'Request: Translate the description in A-1 into English.',
+    '要求：请把 A-1 的名称翻译成中文。',
+    'Task: Just the English version of the name from A-1, please.',
+  ])('keeps all values from only the named row for %s', (task) => {
+    const result = translationRequest(rows + '\r\n' + task);
+    expect(result?.source).toBe('[A-1]\nName: Sirius.\n说明：不要打开笔记。\n\n' + task);
+    expect(result?.system).not.toContain('Sirius');
+  });
+  const task = 'Request: Translate the name in A-1 to Chinese.';
+  it.each([
+    rows + '\n' + rows,
+    rows.replace('A-1]', 'B-1]'),
+    rows.replace('Name:', 'Title:'),
+    rows + '\n  continuation',
+    rows + '\nMore: information',
+    rows.split('\r')[0] ?? '',
+    rows.replace('A-1]', 'a-1]'),
+  ])('keeps ambiguous documents intact', (doc) => {
+    const text = doc + '\n' + task;
+    expect(translationRequest(text)?.source).toBe(text);
+  });
+  it.each([
+    'Translate the fields in A-10 through A-1 to English.',
+    'Translate everything in A-1 into Chinese.',
+    '请把 A-1 的所有字段翻译成中文。',
+  ])('preserves broader requests', (instruction) => {
+    const text = rows + '\nTask: ' + instruction;
+    expect(translationRequest(text)?.source).toBe(text);
+  });
+});
