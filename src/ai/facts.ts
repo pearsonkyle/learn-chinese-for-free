@@ -30,7 +30,7 @@ export interface ReplyCheck {
 const TONE_MARK = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/;
 
 /** Chinese followed by a reading in brackets: 咖啡 (kāfēi), 咖啡（ka1 fei1）. */
-const PAIR = /(\p{Script=Han}+)\s*[(（]\s*([^()（）\p{Script=Han}]{1,80}?)\s*[)）]/gu;
+const PAIR = /(\p{Script=Han}+)["'”’」』]?\s*[(（]\s*([^()（）\p{Script=Han}]{1,80}?)\s*[)）]/gu;
 
 /** A reading that has tones, so English glosses in brackets are left alone. */
 function looksLikeReading(text: string): boolean {
@@ -145,12 +145,48 @@ function plain(text: string): string {
   return text.replace(/[*_`]/g, '');
 }
 
+/** A numbered reading can be Pinyin or Jyutping. Check complete dictionary
+ * entries first, so a Cantonese tone error never suggests a Mandarin reading. */
+function cantoneseReading(
+  text: string,
+  said: string,
+  dictionary: Dictionary,
+  cantonese: boolean,
+): string | undefined {
+  const value = said.toLowerCase().replace(/[\s'’·-]/g, '');
+  if (!/^(?:[a-z]+[1-6])+$/u.test(value)) return;
+  const entries = dictionary.lookup(text);
+  const readings = entries.map((entry) => entry.jyutping).filter(Boolean);
+  const compact = (reading: string) => reading.toLowerCase().replace(/\s/g, '');
+  if (readings.some((reading) => compact(reading) === value)) return said;
+  // A comparison can include a valid Mandarin example in a Cantonese turn.
+  if (entries.some((entry) => compact(entry.pinyin) === value)) return said;
+  const bases = (reading: string) => compact(reading).replace(/[1-6]/g, ' ');
+  const candidates = readings.filter((reading) => bases(reading) === bases(value));
+  const mandarin = entries.some((entry) => bases(entry.pinyin) === bases(value));
+  if (cantonese || value.includes('6') || (candidates.length && !mandarin)) {
+    // Abstain if the dictionary cannot resolve the word or lists multiple readings.
+    const options = new Set(candidates.length ? candidates : readings);
+    return options.size === 1 ? [...options][0] : said;
+  }
+  return undefined;
+}
+
 /** Readings in the reply that are not the dictionary's. */
-export function readingSlips(reply: string, dictionary: Dictionary): ReadingSlip[] {
+export function readingSlips(
+  reply: string,
+  dictionary: Dictionary,
+  cantonese = false,
+): ReadingSlip[] {
   const slips: ReadingSlip[] = [];
   for (const match of plain(reply).matchAll(PAIR)) {
     const text = match[1] ?? '';
     const said = (match[2] ?? '').trim();
+    const jyutping = cantoneseReading(text, said, dictionary, cantonese);
+    if (jyutping !== undefined) {
+      if (jyutping !== said) slips.push({ text, said, expected: jyutping });
+      continue;
+    }
     if (!looksLikeReading(said)) {
       continue;
     }
@@ -276,11 +312,12 @@ export function checkReply(
   reply: string,
   dictionary: Dictionary,
   toolResults: readonly string[],
+  cantonese = false,
 ): ReplyCheck {
   return {
     notWords: notWords(reply, dictionary),
     guesses: guessedWords(reply, dictionary, toolResults),
-    readings: readingSlips(reply, dictionary),
+    readings: readingSlips(reply, dictionary, cantonese),
     numbers: unsupportedNumbers(reply, toolResults),
   };
 }

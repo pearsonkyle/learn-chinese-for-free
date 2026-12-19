@@ -329,7 +329,12 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
       }
       let check: ReplyCheck | null = null;
       try {
-        check = checkReply(result.reply, await ctx.dictionary(), result.toolResults);
+        check = checkReply(
+          result.reply,
+          await ctx.dictionary(),
+          result.toolResults,
+          cantonesePractice(question, track),
+        );
       } catch {
         // No dictionary yet (first visit, offline): the reply is shown unchecked.
       }

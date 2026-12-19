@@ -107,3 +107,26 @@ describe('checkReply', () => {
     expect(checkFound(checkReply('咖啡 (kāfēi)', dictionary, []))).toBe(false);
   });
 });
+
+describe('numbered readings in bilingual answers', () => {
+  const words = withWords(
+    '晚安\t\twan3 an1\tmaan5 on1\t24\t2\tGood night!',
+    '多谢\t多謝\tduo1 xie4\tdo1 ze6\t911\t\tthanks',
+    '发车\t發車\tfa1 che1\tfaat3 ce1\t61\t\tdepart',
+  );
+  it('uses the correct dialect for quoted words and tone six', () => {
+    expect(checkReply('Say "晚安" (maan1 on1).', words, [], true).readings).toEqual([
+      { text: '晚安', said: 'maan1 on1', expected: 'maan5 on1' },
+    ]);
+    expect(readingSlips('「晚安」（maan5 on1） and 多謝 (do1 ze6)', words)).toEqual([]);
+    expect(readingSlips('多謝 (do1 ze3)', words)[0]?.expected).toBe('do1 ze6');
+    expect(readingSlips('晚安 (maan6 on1)', words)[0]?.expected).toBe('maan5 on1');
+  });
+  it('keeps marked Mandarin readings and quoted English glosses separate', () => {
+    expect(readingSlips('“发车” (fānchē)', words, true)[0]?.expected).toBe('fāchē');
+    expect(readingSlips('晚安 (wan3 an1) and 晚安 (good night)', words)).toEqual([]);
+    expect(readingSlips('晚安 (wan3 an1) and 晚安 (maan5 on1)', words, true)).toEqual([]);
+    expect(readingSlips('「晚安」 (maan5on1)', words)).toEqual([]);
+    expect(readingSlips('未知 (mei6 zi1)', words, true)).toEqual([]);
+  });
+});
