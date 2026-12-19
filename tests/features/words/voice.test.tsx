@@ -187,6 +187,34 @@ describe('recorded word sounds', () => {
     return voice;
   }
 
+  it('prefers the requested drill tone to system speech and recovers when offline audio is missing', async () => {
+    const player = heldPlayer();
+    const voice = renderVoice({ ...noOwnVoices(), player }, noSounds, bytesAsSamples);
+    const fetchAudio = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(new Uint8Array([2, 4, 6])))
+      .mockRejectedValueOnce(new Error('missing'));
+    vi.stubGlobal('fetch', fetchAudio);
+    const listen = (reading: string) => {
+      act(() => {
+        voice.current.speak('把', 'mandarin', 1, undefined, undefined, reading);
+      });
+    };
+    listen('bǎ');
+    await waitFor(() => {
+      expect(player.played).toEqual([{ samples: [2, 4, 6], sampleRate: 24000 }]);
+    });
+    expect(spoken).toHaveLength(0);
+    listen('ba4');
+    expect(fetchAudio).toHaveBeenCalledTimes(1);
+    expect(spoken).toHaveLength(1);
+    listen('ba3');
+    await waitFor(() => {
+      expect(spoken).toHaveLength(2);
+    });
+    expect(fetchAudio).toHaveBeenCalledTimes(2);
+  });
+
   it.each(['en', 'mandarin', 'cantonese'] as const)(
     'plays packaged %s dialogue without a downloaded voice',
     async (language) => {

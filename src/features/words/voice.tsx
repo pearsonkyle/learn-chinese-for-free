@@ -206,14 +206,14 @@ export function VoiceProvider({
         setSystemSpeaking(true);
         synthesis.speak(utterance);
       };
+      // A device voice reads characters without knowing the requested tone.
       const recording =
         requestedRecording ??
         (language === 'mandarin' &&
         sid === undefined &&
         pitch === 1 &&
         !sounds?.find(text, wordReading) &&
-        !voiceFor(language) &&
-        !pickSystemVoice(systemVoices, language)
+        (wordReading?.trim() || (!voiceFor(language) && !pickSystemVoice(systemVoices, language)))
           ? practiceRecording(text, wordReading)
           : undefined);
       if (recording) {
