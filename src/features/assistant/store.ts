@@ -260,6 +260,10 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
         practice ??
         choice?.system ??
         systemPrompt({ locale: deps.locale, track, script, place: 'app' });
+      const simplify = translation?.simplify
+        ? (await import('../../mt/hans').catch(() => undefined))?.toSimplified
+        : undefined;
+      if (turn !== generation || signal.aborted) return;
       const result = await runTurn({
         provider,
         system: task
@@ -301,7 +305,7 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
               active.abort(repetition);
               return;
             }
-            set({ draft });
+            set({ draft: simplify ? simplify(draft) : draft });
           }
         },
         onTool: ({ outcome }) => {
@@ -327,10 +331,16 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
       if (signal.reason === repetition || repeatsPhrase(result.reply, question)) {
         throw repetition;
       }
+      const text = simplify && !result.fallback ? simplify(result.reply) : result.reply;
+      const added = result.added.map((message, index) =>
+        index === result.added.length - 1 && message.role === 'assistant'
+          ? { ...message, content: text }
+          : message,
+      );
       let check: ReplyCheck | null = null;
       try {
         check = checkReply(
-          result.reply,
+          text,
           await ctx.dictionary(),
           result.toolResults,
           cantonesePractice(question, track),
@@ -339,13 +349,13 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
         // No dictionary yet (first visit, offline): the reply is shown unchecked.
       }
       set((now) => ({
-        history: task === 'excerpt' ? now.history : [...now.history, retained, ...result.added],
+        history: task === 'excerpt' ? now.history : [...now.history, retained, ...added],
         items: [
           ...now.items,
           {
             id: nextId(),
             kind: 'reply',
-            text: result.reply,
+            text,
             ...(practice && !result.fallback
               ? {
                   practiceLanguage: cantonesePractice(question, track)

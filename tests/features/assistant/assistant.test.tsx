@@ -502,3 +502,25 @@ describe('single-field translation', () => {
     },
   );
 });
+
+it('uses the requested Simplified script in the reply and follow-up history', async () => {
+  script.steps = [
+    { content: '那條紫色圍巾是我的，不是你的。船在晚上6:35出發。' },
+    { content: '早晨，咖啡喺枱面。' },
+  ];
+  const deps = { locale: 'en' as const, currentPath: () => '/learn', navigate: vi.fn() };
+  await useAssistant.getState().send('Translate into Simplified Chinese: 條紫色頸巾係我嘅。', deps);
+  expect(script.requests[0]?.tools ?? []).toEqual([]);
+  expect(useAssistant.getState().items.at(-1)).toMatchObject({
+    kind: 'reply',
+    text: '那条紫色围巾是我的，不是你的。船在晚上6:35出发。',
+  });
+  expect(useAssistant.getState().history.at(-1)?.content).toBe(
+    '那条紫色围巾是我的，不是你的。船在晚上6:35出发。',
+  );
+  await useAssistant.getState().send('Translate into Cantonese: Good morning.', deps);
+  expect(useAssistant.getState().items.at(-1)).toMatchObject({
+    kind: 'reply',
+    text: '早晨，咖啡喺枱面。',
+  });
+});

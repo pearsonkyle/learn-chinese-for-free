@@ -174,3 +174,18 @@ describe('explicit record boundaries', () => {
     expect(request && selectTranslation(request)).toBeUndefined();
   });
 });
+
+it('retains an explicit Simplified target when selecting one field', () => {
+  const source = '[A] Title: 舊戲院。 Notes: 渡輪今晚開船。';
+  const request = translationRequest(
+    source + '\nTask: Translate the title in [A] into Simplified Chinese.',
+  );
+  expect(request?.simplify).toBe(true);
+  expect(request && selectTranslation(request)).toMatchObject({
+    source: '舊戲院。',
+    simplify: true,
+  });
+  expect(
+    translationRequest('Translate into Traditional Chinese: The old cinema.')?.simplify,
+  ).toBeUndefined();
+});
