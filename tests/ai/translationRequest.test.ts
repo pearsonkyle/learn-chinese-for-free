@@ -115,9 +115,13 @@ describe('fields in repeated records', () => {
     'Request: Translate the description in A-1 into English.',
     '要求：请把 A-1 的名称翻译成中文。',
     'Task: Just the English version of the name from A-1, please.',
-  ])('keeps all values from only the named row for %s', (task) => {
+  ])('prepares only the named row for %s', (task) => {
     const result = translationRequest(rows + '\r\n' + task);
-    expect(result?.source).toBe('[A-1]\nName: Sirius.\n说明：不要打开笔记。\n\n' + task);
+    expect(result?.source).toBe('');
+    expect(result?.selection?.fields).toEqual([
+      { name: 'Name', value: 'Sirius.' },
+      { name: '说明', value: '不要打开笔记。' },
+    ]);
     expect(result?.system).not.toContain('Sirius');
   });
   const task = 'Request: Translate the name in A-1 to Chinese.';
@@ -129,9 +133,9 @@ describe('fields in repeated records', () => {
     rows + '\nMore: information',
     rows.split('\r')[0] ?? '',
     rows.replace('A-1]', 'a-1]'),
-  ])('keeps ambiguous documents intact', (doc) => {
+  ])('withholds malformed or ambiguous records', (doc) => {
     const text = doc + '\n' + task;
-    expect(translationRequest(text)?.source).toBe(text);
+    expect(translationRequest(text)).toMatchObject({ source: '', selection: { fields: [] } });
   });
   it.each([
     'Translate the fields in A-10 through A-1 to English.',

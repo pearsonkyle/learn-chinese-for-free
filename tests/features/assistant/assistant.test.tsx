@@ -465,3 +465,47 @@ it('keeps a document translation separate from tools and restores context on the
   expect(script.requests[1]?.messages.map((m) => m.content)).toContain('The kitten fell asleep.');
   expect(deps.navigate).not.toHaveBeenCalled();
 });
+
+describe('single-field translation', () => {
+  const data =
+    '[T-207] Subject: The hill. 时间：星期一。\n[T-20] Subject: The coast. 时间：下午3:25。\n';
+  const deps = { locale: 'en' as const, currentPath: () => '/learn', navigate: vi.fn() };
+  it('sends only headings, then exactly one value and keeps unrelated fields out of follow-ups', async () => {
+    script.steps = [{ content: '时间' }, { content: '3:25 PM.' }, { content: 'OK' }];
+    await useAssistant
+      .getState()
+      .send(data + 'Task: Translate the time in T-20 into English.', deps);
+    expect(script.requests).toHaveLength(2);
+    expect(script.requests[0]?.maxTokens).toBe(24);
+    expect(script.requests[0]?.messages.at(-1)?.content).toBe(
+      JSON.stringify({ requested: 'time', headings: ['Subject', '时间'] }),
+    );
+    expect(script.requests[1]?.messages.at(-1)?.content).toBe('下午3:25。');
+    expect(script.requests.every((r) => !r.tools?.length)).toBe(true);
+    await useAssistant.getState().send('Say it more politely.', deps);
+    expect(JSON.stringify(script.requests)).not.toMatch(/The coast|The hill|星期一/);
+    expect(deps.navigate).not.toHaveBeenCalled();
+  });
+  it('uses a literal label directly and matches the ID exactly', async () => {
+    script.steps = [{ content: '海岸。' }];
+    await useAssistant
+      .getState()
+      .send(data + 'Request: Translate the subject of T-20 into Chinese.', deps);
+    expect(script.requests).toHaveLength(1);
+    expect(script.requests[0]?.messages.at(-1)?.content).toBe('The coast.');
+  });
+  it.each<Partial<ChatResult>>([
+    { content: '?' },
+    { content: 'Subject 时间' },
+    { content: 'Subject', finish: 'length' },
+    { content: 'Subject', toolCalls: [call('navigate', { page: 'dictionary' })] },
+  ])('requests clarification without sending a value or running tools on %j', async (step) => {
+    script.steps = [step];
+    await useAssistant.getState().send(data + '要求：请把 T-20 的标题翻译成中文。', deps);
+    expect(script.requests).toHaveLength(1);
+    expect(JSON.stringify(script.requests)).not.toMatch(/coast|星期一|3:25/);
+    expect(useAssistant.getState().history).toEqual([]);
+    expect(useAssistant.getState().items.at(-1)).toMatchObject({ kind: 'reply', fallback: true });
+    expect(deps.navigate).not.toHaveBeenCalled();
+  });
+});

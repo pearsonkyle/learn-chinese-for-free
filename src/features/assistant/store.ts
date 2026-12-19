@@ -3,7 +3,7 @@ import { repeatsPhrase } from './repetition';
 import { dictionaryRequest } from './dictionaryRequest';
 import { navigationRequest } from './navigationRequest';
 import { cantonesePractice, practicePrompt, practiceTurns } from './practicePrompt';
-import { translationRequest } from '../../ai/translationRequest';
+import { selectTranslation, translationRequest } from '../../ai/translationRequest';
 import { create } from 'zustand';
 import { aiConfigOf, toolsOff, useAi } from '../../ai/config';
 import { runTurn, withoutMedia } from '../../ai/conversation';
@@ -125,6 +125,7 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
       items: [...now.items, { id: nextId(), kind: 'user', text: question, ...media }],
     }));
     const started = Date.now();
+    let retained = withoutMedia(asked);
     try {
       const store = useAi.getState();
       const config = aiConfigOf(store);
@@ -164,7 +165,9 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
           return;
         }
       }
-      const translation = task || attachments.length ? undefined : translationRequest(question);
+      let translation = task || attachments.length ? undefined : translationRequest(question);
+      if (translation?.selection)
+        retained = { role: 'user', content: question.slice(question.lastIndexOf('\n') + 1) };
       const practice =
         task || attachments.length || translation
           ? undefined
@@ -210,6 +213,34 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
         }
       }
       const provider = await providerFor(config, store.apiKey);
+      if (translation?.selection) {
+        translation = await selectTranslation(translation, provider, signal);
+        if (turn !== generation || signal.aborted) return;
+        if (!translation) {
+          const prompt =
+            deps.locale === 'en'
+              ? 'I couldn’t identify one field. Please paste just the passage you want translated.'
+              : deps.locale === 'zh-Hant'
+                ? '我無法確定你要翻譯哪個欄位。請只貼上要翻譯的內容。'
+                : '我无法确定你要翻译哪个字段。请只粘贴要翻译的内容。';
+          set((now) => ({
+            items: [
+              ...now.items,
+              {
+                id: nextId(),
+                kind: 'reply',
+                text: prompt,
+                label: provider.label,
+                fallback: true,
+                check: null,
+                seconds: (Date.now() - started) / 1000,
+              },
+            ],
+          }));
+          return;
+        }
+        retained = { role: 'user', content: translation.source + '\n' + retained.content };
+      }
       const tools =
         translation || practice || choice
           ? []
@@ -303,8 +334,7 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
         // No dictionary yet (first visit, offline): the reply is shown unchecked.
       }
       set((now) => ({
-        history:
-          task === 'excerpt' ? now.history : [...now.history, withoutMedia(asked), ...result.added],
+        history: task === 'excerpt' ? now.history : [...now.history, retained, ...result.added],
         items: [
           ...now.items,
           {
@@ -334,7 +364,7 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
       const kind = repeating ? 'repetition' : error instanceof AiError ? error.kind : 'server';
       const detail = error instanceof Error ? error.message : String(error);
       set((now) => ({
-        history: repeating ? now.history : [...now.history, withoutMedia(asked)],
+        history: repeating ? now.history : [...now.history, retained],
         items:
           kind === 'aborted'
             ? now.items
