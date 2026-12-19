@@ -21,7 +21,8 @@ import '../notes/notes.css';
 import { useDictionary, valueOf } from '../words/useContent';
 import { WordsProvider } from '../words/WordsProvider';
 import { useAssistantMessages } from './messages';
-import { VoicePair } from '../words/VoicePair';
+import { canCompare } from '../words/practiceAudio';
+import { PracticeVoices } from '../words/PracticeVoices';
 import { Playground } from './Playground';
 import { PracticeCard } from './PracticeCard';
 import { ReplyText } from './ReplyText';
@@ -162,8 +163,13 @@ function ReplyVoice({
     : 'en';
   const spoken = examples?.join('。') ?? text.replace(/[*_`#]/gu, '').trim();
 
-  if (spoken && language === 'mandarin' && spoken.length <= 24 && voice.castReady)
-    return <VoicePair text={spoken} />;
+  if (
+    spoken &&
+    language === 'mandarin' &&
+    spoken.length <= 24 &&
+    canCompare(spoken, undefined, voice.castReady)
+  )
+    return <PracticeVoices text={spoken} beforePlay={mo.clearTrack} />;
   if (!spoken || !voice.canSpeak(language, spoken)) return null;
 
   return (

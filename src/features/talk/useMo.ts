@@ -77,6 +77,9 @@ export function useMo() {
     );
   };
   return {
+    clearTrack: () => {
+      setTrack(null);
+    },
     track: voice.speaking ? track : null,
     speak,
     voice,

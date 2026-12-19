@@ -1,4 +1,4 @@
-import { VoicePair } from '../words/VoicePair';
+import { PracticeVoices } from '../words/PracticeVoices';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useId, useMemo, useRef, useState, type JSX } from 'react';
 import { Link } from 'react-router';
@@ -102,11 +102,13 @@ function NewWords({
 }
 
 function TheirTurn({
+  recording,
   mo,
   turn,
   dictionary,
   known,
 }: {
+  recording: boolean;
   mo: ReturnType<typeof useMo>;
   turn: Extract<Turn, { who: 'them' }>;
   dictionary: Dictionary | null;
@@ -116,6 +118,7 @@ function TheirTurn({
   const { voice } = mo;
   const [english, setEnglish] = useState(false);
   const { reply } = turn;
+  const example = reply.zh.replace(/[。！？.!?]+$/u, '').trim();
   return (
     <li className="free-turn them stack tight">
       <div className="row tight free-line">
@@ -139,7 +142,7 @@ function TheirTurn({
           className="btn speak-btn"
           aria-label={t.from(turn.label)}
           title={t.from(turn.label)}
-          disabled={!moRecording(reply.zh) && !voice.canSpeak('mandarin')}
+          disabled={recording || (!moRecording(reply.zh) && !voice.canSpeak('mandarin'))}
           onClick={() => {
             mo.speak(reply.zh);
           }}
@@ -170,7 +173,9 @@ function TheirTurn({
           )}
         </div>
       )}
-      {voice.castReady && reply.zh.length <= 24 && <VoicePair text={reply.zh} />}
+      {example.length <= 24 && (
+        <PracticeVoices text={example} beforePlay={mo.clearTrack} disabled={recording} />
+      )}
       {dictionary && <NewWords text={reply.zh} dictionary={dictionary} known={known} />}
     </li>
   );
@@ -575,6 +580,7 @@ export default function FreeTalkPage(): JSX.Element {
                   </li>
                 ) : (
                   <TheirTurn
+                    recording={recording}
                     mo={mo}
                     key={turn.id}
                     turn={turn}

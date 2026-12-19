@@ -173,6 +173,15 @@ describe('Chat freely', () => {
     expect(screen.getByRole('link', { name: 'Settings → AI' })).toHaveAttribute('href', '/me/ai');
   });
 
+  it('offers all four bundled speakers for a punctuated greeting without a voice pack', async () => {
+    const user = userEvent.setup();
+    script.replies = ['你好！\nEN: Hello!'];
+    renderApp('/talk/free');
+    await user.click(await screen.findByRole('button', { name: 'Start' }));
+    const group = await screen.findByRole('group', { name: 'Compare Mandarin voices' });
+    expect(within(group).getAllByRole('button')).toHaveLength(4);
+  });
+
   it('opens the conversation, then replies with readings, new words and a gentle fix', async () => {
     const user = userEvent.setup();
     script.replies = [
