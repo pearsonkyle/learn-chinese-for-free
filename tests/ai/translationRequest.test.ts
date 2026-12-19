@@ -1,6 +1,6 @@
 import { practicePrompt, practiceTurns } from '../../src/features/assistant/practicePrompt';
 import { describe, it, expect } from 'vitest';
-import { translationRequest } from '../../src/ai/translationRequest';
+import { selectTranslation, translationRequest } from '../../src/ai/translationRequest';
 
 describe('standalone translation', () => {
   it.each([
@@ -144,5 +144,33 @@ describe('fields in repeated records', () => {
   ])('preserves broader requests', (instruction) => {
     const text = rows + '\nTask: ' + instruction;
     expect(translationRequest(text)?.source).toBe(text);
+  });
+});
+
+describe('explicit record boundaries', () => {
+  const row = '[Vega] Author: Lin. Observation: Visible at 3:30. Access: 23941.';
+  const doc = row + '\n[Sol] Author: Kai. Observation: Clear. Access: 98223.';
+  it.each([
+    [row, 'Task: Translate the author in [Vega] to Mandarin.', 'Lin.'],
+    [doc, '要求：请把 Vega 的作者翻译成中文。', 'Lin.'],
+    [doc, '任務：請將 [Vega] 的觀測翻譯成廣東話。', 'Visible at 3:30.'],
+    [doc, 'Task: Translate the observation from Vega into English.', 'Visible at 3:30.'],
+  ])('sends only the selected value for %s %s', (rows, instruction, source) => {
+    const request = translationRequest(rows + '\n' + instruction);
+    expect(request?.source).toBe('');
+    expect(request && selectTranslation(request)).toEqual({ system: request?.system, source });
+  });
+  it.each([
+    [doc, '[Missing]'],
+    [doc, '[Vega'],
+    [doc, 'Vega]'],
+    [doc.replace('Lin.', 'Lin. Pass2: secret.'), 'Vega'],
+    [doc.replace('Lin.', 'Lin. Pass2:31.'), 'Vega'],
+  ])('withholds ambiguous data for %s %s', (rows, id) => {
+    const request = translationRequest(
+      rows + '\nTask: Translate the author in ' + id + ' into Mandarin.',
+    );
+    expect(request?.source).toBe('');
+    expect(request && selectTranslation(request)).toBeUndefined();
   });
 });

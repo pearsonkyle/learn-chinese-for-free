@@ -87,7 +87,7 @@ function documentTranslation(text: string): Translation | undefined {
   };
 }
 
-/** Select only fully qualified fields in repeated single-line records. Leave
+/** Select only fully qualified fields in labeled single-line records. Leave
  * cross-record tasks intact and ask for clarification on malformed records.
  * Retain values locally until the requested label has been resolved.
  */
@@ -99,21 +99,21 @@ function namedRecord(document: string, instruction: string): FieldChoice | undef
   )
     return;
   const english =
-    /^(?:(?:please )?translate (?:only )?|(?:(?:give|show) me |just )?(?:the )?(?:simplified chinese|traditional chinese|mandarin|chinese|english|cantonese) (?:translation|version) of )(?:the )?([a-z]+(?: [a-z]+){0,3}) (?:in|from|of) ([a-z0-9_-]{1,48})(?= (?:to|into) |,? please|[.!]?$)/iu.exec(
+    /^(?:(?:please )?translate (?:only )?|(?:(?:give|show) me |just )?(?:the )?(?:simplified chinese|traditional chinese|mandarin|chinese|english|cantonese) (?:translation|version) of )(?:the )?([a-z]+(?: [a-z]+){0,3}) (?:in|from|of) (\[?[a-z0-9_-]{1,48}\]?)(?= (?:to|into) |,? please|[.!]?$)/iu.exec(
       instruction,
     );
   const chinese =
-    /^(?:请|請|唔該)?只?(?:把|将|將|幫我將|帮我把)\s*([A-Za-z0-9_-]{1,48})\s*的([\p{Script=Han}]{1,12}?)(?:翻译|翻譯|译|譯)/u.exec(
+    /^(?:请|請|唔該)?只?(?:把|将|將|幫我將|帮我把)\s*(\[?[A-Za-z0-9_-]{1,48}\]?)\s*的([\p{Script=Han}]{1,12}?)(?:翻译|翻譯|译|譯)/u.exec(
       instruction,
     );
-  const id = english?.[2] ?? chinese?.[1];
+  const label = english?.[2] ?? chinese?.[1];
   const requested = english?.[1] ?? chinese?.[2];
-  if (!requested || !id || !/\d/.test(id)) return;
+  if (!requested || !label) return;
   if (!/^\s*\[[A-Za-z0-9_-]+\]/mu.test(document)) return;
   const unclear = { requested, fields: [] };
   let selected: FieldChoice | undefined;
   let schema: string | undefined;
-  let count = 0;
+  const id = label.startsWith('[') && label.endsWith(']') ? label.slice(1, -1) : label;
   for (const line of document.split(/\r?\n/)) {
     const row = /^\[([A-Za-z0-9_-]{1,48})\]\s+(.+)$/u.exec(line.trim());
     if (!row?.[1] || !row[2]) {
@@ -137,7 +137,12 @@ function namedRecord(document: string, instruction: string): FieldChoice | undef
       );
       if (!match?.[1] || !match[2]?.trim() || match[1].length > 48) return unclear;
       // A second label without a reliable boundary could expose another value.
-      if (/[^\d][:：]/u.test(match[2]) || /^[:：]/u.test(match[2])) return unclear;
+      if (
+        /[:：]/u.test(
+          match[2].replace(/(?<![a-zA-Z0-9_-])(?:[01]?\d|2[0-3])[:：][0-5]\d(?!\d)/gu, ''),
+        )
+      )
+        return unclear;
       parsed.push({ name: match[1], value: match[2].trim() });
     }
     const labels = parsed.map((field) => field.name.toLowerCase());
@@ -145,13 +150,12 @@ function namedRecord(document: string, instruction: string): FieldChoice | undef
     const key = JSON.stringify(labels);
     if (schema && key !== schema) return unclear;
     schema = key;
-    count++;
     if (row[1].toLowerCase() === id.toLowerCase()) {
       if (selected || row[1] !== id) return unclear;
       selected = { requested, fields: parsed };
     }
   }
-  return count > 1 && selected ? selected : unclear;
+  return selected ?? unclear;
 }
 
 /** Never let a model guess which part of a record to disclose. */
