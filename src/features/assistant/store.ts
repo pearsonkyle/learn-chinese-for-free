@@ -214,7 +214,7 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
       }
       const provider = await providerFor(config, store.apiKey);
       if (translation?.selection) {
-        translation = await selectTranslation(translation, provider, signal);
+        translation = selectTranslation(translation);
         if (turn !== generation || signal.aborted) return;
         if (!translation) {
           const prompt =

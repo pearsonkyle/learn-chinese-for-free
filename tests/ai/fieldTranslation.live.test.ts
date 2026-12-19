@@ -29,7 +29,7 @@ it.skipIf(!port || !input || !out)(
           expect(request.tools?.length ?? 0).toBe(0);
           expect(request.temperature).toBe(0);
           expect(request.messages.map((m) => m.role)).toEqual(['system', 'user']);
-          expect(calls.length).toBeLessThan(2);
+          expect(calls).toHaveLength(0);
           const result = await server.chat(request);
           calls.push({
             messages: request.messages.map((m) => m.content),
@@ -43,7 +43,7 @@ it.skipIf(!port || !input || !out)(
       const original = translationRequest(row.text);
       if (!original?.selection) throw Error('Expected a structured document at ' + String(index));
       const signal = AbortSignal.timeout(120000);
-      const route = await selectTranslation(original, provider, signal);
+      const route = selectTranslation(original);
       let answer: string | null = null;
       if (route) {
         expect(original.selection.fields.map((f) => f.value)).toContain(route.source);
