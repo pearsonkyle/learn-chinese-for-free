@@ -140,6 +140,7 @@ export default function ShadowPage(): JSX.Element {
   });
   const busy = recorder.state === 'starting' || recorder.state === 'recording';
   const canRecord = recogniser.status === 'ready' && !recognising;
+  const canListen = line !== undefined && voice.canSpeak(text.voice, line.zh);
   const listen = (rate: number): void => {
     if (!line) return;
     const sample = text.voice === 'mandarin' ? practiceRecording(line.zh) : undefined;
@@ -224,7 +225,7 @@ export default function ShadowPage(): JSX.Element {
             <button
               type="button"
               className="btn ghost"
-              disabled={!voice.canSpeak(text.voice, line.zh) || busy || recognising}
+              disabled={!canListen || busy || recognising}
               onClick={() => {
                 listen(1);
               }}
@@ -234,7 +235,7 @@ export default function ShadowPage(): JSX.Element {
             <button
               type="button"
               className="btn ghost"
-              disabled={!voice.canSpeak(text.voice, line.zh) || busy || recognising}
+              disabled={!canListen || busy || recognising}
               onClick={() => {
                 listen(0.6);
               }}
@@ -259,7 +260,7 @@ export default function ShadowPage(): JSX.Element {
               </button>
             )}
           </div>
-          {!voice.canSpeak(text.voice) && <p className="muted small">{t.tones.noVoice}</p>}
+          {!canListen && <p className="muted small">{t.tones.noVoice}</p>}
           {busy && (
             <p className="row tight" role="status">
               {recorder.state === 'starting' ? t.tones.starting : t.tones.recording}

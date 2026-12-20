@@ -523,6 +523,9 @@ export function ExerciseView({
       return;
     }
     if (event.key === 'Enter') {
+      if (event.target instanceof Element && event.target.closest('button, a, summary')) {
+        return;
+      }
       if (result) {
         event.preventDefault();
         onContinue();

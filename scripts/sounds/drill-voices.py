@@ -74,6 +74,11 @@ def examples():
         "吃饭": "chi1 fan4",
         "喝茶": "he1 cha2",
         "咖啡": "ka1 fei1",
+        "咖啡馆": "ka1 fei1 guan3",
+        "你们": "ni3 men5",
+        "好的": "hao3 de5",
+        "包子": "bao1 zi5",
+        "一共": "yi1 gong4",
         "请问": "qing3 wen4",
         "同学": "tong2 xue2",
         "多少钱": "duo1 shao5 qian2",
@@ -160,8 +165,17 @@ def examples():
         "英语": "ying1 yu3",
         "游泳": "you2 yong3",
         "跳舞": "tiao4 wu3",
+        "喜欢": "xi3 huan5",
+        "旅游": "lv3 you2",
+        "长城": "chang2 cheng2",
+        "游客": "you2 ke4",
+        "照相": "zhao4 xiang4",
+        "地方": "di4 fang5",
+        "意思": "yi4 si5",
+        "机会": "ji1 hui4",
+        "以后": "yi3 hou4",
     }.items():
-        tones = {"不客气": "245", "老板": "23", "洗澡": "23"}.get(
+        tones = {"不客气": "245", "老板": "23", "洗澡": "23", "一共": "24"}.get(
             word, [int(s[-1]) for s in reading.split()]
         )
         yield word, (reading, phones_for(word, reading, map(int, tones)))
@@ -169,6 +183,158 @@ def examples():
     # Match beginner story lines and grammar examples verbatim, with spoken
     # tones where they differ from the citation pinyin shown to the learner.
     for line, reading, spoken in (
+        # The HSK 2 travel examples use neutral guo for the experience marker.
+        ("我去过北京。", "wo3 qu4 guo5 bei3 jing1", None),
+        ("你去过海边吗？", "ni3 qu4 guo5 hai3 bian1 ma5", None),
+        ("我以前坐过船。", "wo3 yi3 qian2 zuo4 guo5 chuan2", None),
+        ("我没吃过饺子。", "wo3 mei2 chi1 guo5 jiao3 zi5", None),
+        (
+            "以后有机会，我一定去。",
+            "yi3 hou4 you3 ji1 hui4 wo3 yi1 ding4 qu4",
+            "343143244",
+        ),
+        ("他昨天去了动物园。", "ta1 zuo2 tian1 qu4 le5 dong4 wu4 yuan2", None),
+        ("我去过两次长城。", "wo3 qu4 guo5 liang3 ci4 chang2 cheng2", None),
+        ("你去过几次北京？", "ni3 qu4 guo5 ji3 ci4 bei3 jing1", None),
+        ("这个电影我看过三遍。", "zhe4 ge5 dian4 ying3 wo3 kan4 guo5 san1 bian4", None),
+        # HSK 1 dates and talent show stories. Surface tones stay separate
+        # from the citation reading shown alongside the Chinese text.
+        (
+            "今天十月十七号，星期五。",
+            "jin1 tian1 shi2 yue4 shi2 qi1 hao4 xing1 qi1 wu3",
+            None,
+        ),
+        (
+            "安娜问小林：“你明天有时间吗？”",
+            "an1 na4 wen4 xiao3 lin2 ni3 ming2 tian1 you3 shi2 jian1 ma5",
+            None,
+        ),
+        (
+            "小林说：“有。明天星期六，我休息。”",
+            "xiao3 lin2 shuo1 you3 ming2 tian1 xing1 qi1 liu4 wo3 xiu1 xi5",
+            None,
+        ),
+        ("安娜问：“明天几号？”", "an1 na4 wen4 ming2 tian1 ji3 hao4", None),
+        (
+            "小林说：“明天……十月十八号。”",
+            "xiao3 lin2 shuo1 ming2 tian1 shi2 yue4 shi2 ba1 hao4",
+            None,
+        ),
+        (
+            "安娜问：“十月十八号是谁的生日？”",
+            "an1 na4 wen4 shi2 yue4 shi2 ba1 hao4 shi4 shei2 de5 sheng1 ri4",
+            None,
+        ),
+        ("小林说：“是我的生日！”", "xiao3 lin2 shuo1 shi4 wo3 de5 sheng1 ri4", None),
+        (
+            "安娜说：“明天晚上七点，我们一起吃饭吧！”",
+            "an1 na4 shuo1 ming2 tian1 wan3 shang5 qi1 dian3 wo3 men5 yi1 qi3 chi1 fan4 ba5",
+            "1412135133543145",
+        ),
+        ("小林很高兴。", "xiao3 lin2 hen3 gao1 xing4", None),
+        (
+            "星期五晚上，学生们在学校唱歌、跳舞。",
+            "xing1 qi1 wu3 wan3 shang5 xue2 sheng1 men5 zai4 xue2 xiao4 chang4 ge1 tiao4 wu3",
+            "112352154244143",
+        ),
+        (
+            "今天也是王老师的生日。",
+            "jin1 tian1 ye3 shi4 wang2 lao3 shi1 de5 sheng1 ri4",
+            None,
+        ),
+        (
+            "王老师问安娜：“你会唱中文歌吗？”",
+            "wang2 lao3 shi1 wen4 an1 na4 ni3 hui4 chang4 zhong1 wen2 ge1 ma5",
+            None,
+        ),
+        (
+            "安娜说：“对不起，我不会唱歌。”",
+            "an1 na4 shuo1 dui4 bu5 qi3 wo3 bu4 hui4 chang4 ge1",
+            "14145332441",
+        ),
+        (
+            "王老师问：“你会跳舞吗？”",
+            "wang2 lao3 shi1 wen4 ni3 hui4 tiao4 wu3 ma5",
+            None,
+        ),
+        (
+            "安娜说：“我也不会跳舞。”",
+            "an1 na4 shuo1 wo3 ye3 bu4 hui4 tiao4 wu3",
+            "141232443",
+        ),
+        (
+            "王老师笑着问：“那你会什么？”",
+            "wang2 lao3 shi1 xiao4 zhe5 wen4 na4 ni3 hui4 shen2 me5",
+            None,
+        ),
+        ("安娜说：“我会写汉字！”", "an1 na4 shuo1 wo3 hui4 xie3 han4 zi4", None),
+        (
+            "她写了四个大字：“生日快乐！”",
+            "ta1 xie3 le5 si4 ge4 da4 zi4 sheng1 ri4 kuai4 le4",
+            "13545441444",
+        ),
+        ("王老师很高兴。", "wang2 lao3 shi1 hen3 gao1 xing4", None),
+        # HSK 1 lost phone. The line with 哪儿 keeps the story narrator's
+        # recording because this model cannot synthesize fused erhua.
+        (
+            "早上八点，小明要去上班。",
+            "zao3 shang5 ba1 dian3 xiao3 ming2 yao4 qu4 shang4 ban1",
+            None,
+        ),
+        ("大卫说：“在桌子上吗？”", "da4 wei4 shuo1 zai4 zhuo1 zi5 shang4 ma5", None),
+        (
+            "桌子上有一本书和一杯茶，没有手机。",
+            "zhuo1 zi5 shang4 you3 yi1 ben3 shu1 he2 yi1 bei1 cha2 mei2 you3 shou3 ji1",
+            "154343124122331",
+        ),
+        ("床上也没有。", "chuang2 shang4 ye3 mei2 you3", None),
+        ("大卫问：“在你的包里吗？”", "da4 wei4 wen4 zai4 ni3 de5 bao1 li3 ma5", None),
+        ("包里也没有。", "bao1 li3 ye3 mei2 you3", "12323"),
+        (
+            "小明说：“我的手机不在房间里！”",
+            "xiao3 ming2 shuo1 wo3 de5 shou3 ji1 bu4 zai4 fang2 jian1 li3",
+            "321353124213",
+        ),
+        ("大卫笑着说：“你看你的手！”", "da4 wei4 xiao4 zhe5 shuo1 ni3 kan4 ni3 de5 shou3", None),
+        ("手机在小明手里。", "shou3 ji1 zai4 xiao3 ming2 shou3 li3", "3143223"),
+        # HSK 2 basketball. Keep the spoken changes for 不, 一 and tone pairs
+        # separate from the pinyin shown to the learner.
+        (
+            "马克个子很高，他很喜欢打篮球。",
+            "ma3 ke4 ge4 zi5 hen3 gao1 ta1 hen3 xi3 huan5 da3 lan2 qiu2",
+            "3445311235322",
+        ),
+        ("可是他打得不太好。", "ke3 shi4 ta1 da3 de5 bu4 tai4 hao3", "34135243"),
+        ("他跑得很慢，也跳得不高。", "ta1 pao3 de5 hen3 man4 ye3 tiao4 de5 bu4 gao1", None),
+        ("他想参加学校的球队。", "ta1 xiang3 can1 jia1 xue2 xiao4 de5 qiu2 dui4", None),
+        (
+            "队长说：“你个子很高，可是水平一般。”",
+            "dui4 zhang3 shuo1 ni3 ge4 zi5 hen3 gao1 ke3 shi4 shui3 ping2 yi1 ban1",
+            "43134531343241",
+        ),
+        (
+            "马克每天下课以后去球场练习。",
+            "ma3 ke4 mei3 tian1 xia4 ke4 yi3 hou4 qu4 qiu2 chang3 lian4 xi2",
+            None,
+        ),
+        ("他练得很努力。", "ta1 lian4 de5 hen3 nu3 li4", "145234"),
+        (
+            "三个月以后，他跑得快了，也打得好多了。",
+            "san1 ge4 yue4 yi3 hou4 ta1 pao3 de5 kuai4 le5 ye3 da3 de5 hao3 duo1 le5",
+            "1543413545235315",
+        ),
+        (
+            "这个星期六，他们队有一场比赛。",
+            "zhe4 ge4 xing1 qi1 liu4 ta1 men5 dui4 you3 yi1 chang3 bi3 sai4",
+            "4511415434334",
+        ),
+        (
+            "马克打得非常好，大家都说：“马克，加油！”",
+            "ma3 ke4 da3 de5 fei1 chang2 hao3 da4 jia1 dou1 shuo1 ma3 ke4 jia1 you2",
+            None,
+        ),
+        ("他们赢了！", "ta1 men5 ying2 le5", None),
+        ("妈妈骂马吗？", "ma1 ma5 ma4 ma3 ma5", None),
         ("你叫什么名字？", "ni3 jiao4 shen2 me5 ming2 zi5", None),
         ("你是老师吗？", "ni3 shi4 lao3 shi1 ma5", None),
         ("我是学生。", "wo3 shi4 xue2 sheng1", None),
@@ -179,18 +345,46 @@ def examples():
         ("我有两个姐姐。", "wo3 you3 liang3 ge4 jie3 jie5", "233535"),
         ("我没有哥哥。", "wo3 mei2 you3 ge1 ge5", None),
         ("我想喝茶。", "wo3 xiang3 he1 cha2", "2312"),
+        (
+            "今天我和朋友去咖啡馆。",
+            "jin1 tian1 wo3 he2 peng2 you5 qu4 ka1 fei1 guan3",
+            None,
+        ),
+        (
+            "服务员：你们好！你们要喝什么？",
+            "fu2 wu4 yuan2 ni3 men5 hao3 ni3 men5 yao4 he1 shen2 me5",
+            None,
+        ),
         ("我朋友要一杯咖啡。", "wo3 peng2 you5 yao4 yi1 bei1 ka1 fei1", "32544111"),
+        (
+            "服务员：好的。你们吃什么？",
+            "fu2 wu4 yuan2 hao3 de5 ni3 men5 chi1 shen2 me5",
+            None,
+        ),
         ("我们要两个包子。", "wo3 men5 yao4 liang3 ge4 bao1 zi5", "3543515"),
         ("一共多少钱？", "yi1 gong4 duo1 shao5 qian2", "24152"),
+        ("服务员：四十块。", "fu2 wu4 yuan2 si4 shi2 kuai4", None),
         ("小红回家了。", "xiao3 hong2 hui2 jia1 le5", None),
-        ("今天公司来了一个新同事。", "jin1 tian1 gong1 si1 lai2 le5 yi1 ge4 xin1 tong2 shi4", "11112525124"),
+        (
+            "今天公司来了一个新同事。",
+            "jin1 tian1 gong1 si1 lai2 le5 yi1 ge4 xin1 tong2 shi4",
+            "11112525124",
+        ),
         ("我们九点开会。", "wo3 men5 jiu3 dian3 kai1 hui4", "352314"),
         ("中午我们一起吃饭。", "zhong1 wu3 wo3 men5 yi1 qi3 chi1 fan4", "12354314"),
-        ("小红每天早上七点起床。", "xiao3 hong2 mei3 tian1 zao3 shang5 qi1 dian3 qi3 chuang2", "3231351232"),
+        (
+            "小红每天早上七点起床。",
+            "xiao3 hong2 mei3 tian1 zao3 shang5 qi1 dian3 qi3 chuang2",
+            "3231351232",
+        ),
         ("今天她八点半起床了！", "jin1 tian1 ta1 ba1 dian3 ban4 qi3 chuang2 le5", None),
         ("她走路去学校。", "ta1 zou3 lu4 qu4 xue2 xiao4", None),
         ("学校门口没有人。", "xue2 xiao4 men2 kou3 mei2 you3 ren2", None),
-        ("里边也没有老师和学生。", "li3 bian5 ye3 mei2 you3 lao3 shi1 he2 xue2 sheng1", "3532231221"),
+        (
+            "里边也没有老师和学生。",
+            "li3 bian5 ye3 mei2 you3 lao3 shi1 he2 xue2 sheng1",
+            "3532231221",
+        ),
         ("小红给妈妈打电话。", "xiao3 hong2 gei3 ma1 ma5 da3 dian4 hua4", None),
         ("我叫小明，你呢？", "wo3 jiao4 xiao3 ming2 ni3 ne5", None),
         ("你家有几口人？", "ni3 jia1 you3 ji3 kou3 ren2", "313232"),
@@ -209,19 +403,85 @@ def examples():
         ("她叫王丽。", "ta1 jiao4 wang2 li4", None),
         ("不是，她也是学生。", "bu4 shi4 ta1 ye3 shi4 xue2 sheng1", "2413421"),
         ("你呢？你叫什么名字？", "ni3 ne5 ni3 jiao4 shen2 me5 ming2 zi5", None),
-        ("我家有四口人：爸爸、妈妈、姐姐和我。", "wo3 jia1 you3 si4 kou3 ren2 ba4 ba5 ma1 ma5 jie3 jie5 he2 wo3", None),
+        (
+            "我家有四口人：爸爸、妈妈、姐姐和我。",
+            "wo3 jia1 you3 si4 kou3 ren2 ba4 ba5 ma1 ma5 jie3 jie5 he2 wo3",
+            None,
+        ),
         ("爸爸是老师。", "ba4 ba5 shi4 lao3 shi1", None),
         ("妈妈是医生。", "ma1 ma5 shi4 yi1 sheng1", None),
         ("姐姐是学生。", "jie3 jie5 shi4 xue2 sheng1", None),
         ("我们有一只猫。", "wo3 men5 you3 yi1 zhi1 mao1", "353411"),
         ("他叫李明，是中国人。", "ta1 jiao4 li3 ming2 shi4 zhong1 guo2 ren2", None),
-        ("老板说：“李明，这是你的电脑。”", "lao3 ban3 shuo1 li3 ming2 zhe4 shi4 ni3 de5 dian4 nao3", "23132443543"),
-        ("李明很忙，可是他很高兴。", "li3 ming2 hen3 mang2 ke3 shi4 ta1 hen3 gao1 xing4", None),
+        (
+            "老板说：“李明，这是你的电脑。”",
+            "lao3 ban3 shuo1 li3 ming2 zhe4 shi4 ni3 de5 dian4 nao3",
+            "23132443543",
+        ),
+        (
+            "李明很忙，可是他很高兴。",
+            "li3 ming2 hen3 mang2 ke3 shi4 ta1 hen3 gao1 xing4",
+            None,
+        ),
         ("五点，我们下班了。", "wu3 dian3 wo3 men5 xia4 ban1 le5", "2335415"),
-        ("她没洗澡，也没吃早饭。", "ta1 mei2 xi3 zao3 ye3 mei2 chi1 zao3 fan4", "122332134"),
-        ("妈妈笑着说：“今天星期六！”", "ma1 ma5 xiao4 zhe5 shuo1 jin1 tian1 xing1 qi1 liu4", None),
-        ("她先吃早饭，然后去睡觉。", "ta1 xian1 chi1 zao3 fan4 ran2 hou4 qu4 shui4 jiao4", None),
+        (
+            "她没洗澡，也没吃早饭。",
+            "ta1 mei2 xi3 zao3 ye3 mei2 chi1 zao3 fan4",
+            "122332134",
+        ),
+        (
+            "妈妈笑着说：“今天星期六！”",
+            "ma1 ma5 xiao4 zhe5 shuo1 jin1 tian1 xing1 qi1 liu4",
+            None,
+        ),
+        (
+            "她先吃早饭，然后去睡觉。",
+            "ta1 xian1 chi1 zao3 fan4 ran2 hou4 qu4 shui4 jiao4",
+            None,
+        ),
         ("谢谢！", "xie4 xie5", None),
+        ("安娜很喜欢旅游。", "an1 na4 hen3 xi3 huan5 lv3 you2", "1423532"),
+        (
+            "她去过很多地方，但她没去过长城。",
+            "ta1 qu4 guo5 hen3 duo1 di4 fang5 dan4 ta1 mei2 qu4 guo5 chang2 cheng2",
+            None,
+        ),
+        (
+            "小明说：“我去过三次长城，长城很有意思。”",
+            "xiao3 ming2 shuo1 wo3 qu4 guo5 san1 ci4 chang2 cheng2 chang2 cheng2 hen3 you3 yi4 si5",
+            "3213451422222345",
+        ),
+        (
+            "“这个星期六我们一起去吧！”",
+            "zhe4 ge5 xing1 qi1 liu4 wo3 men5 yi1 qi3 qu4 ba5",
+            "45114354345",
+        ),
+        (
+            "星期六早上，他们坐车去长城。",
+            "xing1 qi1 liu4 zao3 shang5 ta1 men5 zuo4 che1 qu4 chang2 cheng2",
+            None,
+        ),
+        (
+            "长城上有很多游客。",
+            "chang2 cheng2 shang4 you3 hen3 duo1 you2 ke4",
+            "22423124",
+        ),
+        ("安娜在长城上照相。", "an1 na4 zai4 chang2 cheng2 shang4 zhao4 xiang4", None),
+        (
+            "她说：“爬长城很累，也很有意思！”",
+            "ta1 shuo1 pa2 chang2 cheng2 hen3 lei4 ye3 hen3 you3 yi4 si5",
+            "112223422345",
+        ),
+        (
+            "小明笑了：“这是我第四次来长城。”",
+            "xiao3 ming2 xiao4 le5 zhe4 shi4 wo3 di4 si4 ci4 lai2 chang2 cheng2",
+            None,
+        ),
+        (
+            "安娜说：“以后有机会，我还想再来！”",
+            "an1 na4 shuo1 yi3 hou4 you3 ji1 hui4 wo3 hai2 xiang3 zai4 lai2",
+            None,
+        ),
     ):
         yield (
             line,
@@ -234,6 +494,63 @@ def examples():
                 ),
             ),
         )
+
+
+def beginner_vocabulary():
+    """Use course readings, with full coverage of HSK 2 travel and selections elsewhere."""
+    course = Path("content/course")
+    hsk2 = set(
+        "出国 饺子 一定 爬山 照片 个子 漂亮 便宜 差不多 城市 "
+        "多云 暖和 凉快 零下 越来越 自行车 练习 篮球 不错 普通话 清楚 "
+        "舒服 难受 检查 所以 照顾 裙子 颜色 绿色 合适 信用卡 "
+        "公交车 出租车 地铁站 排队 对面 最近 音乐 故事 长大 笑话 "
+        "笔记本 院子 星星 月亮 面前 打算 商量 虽然 不过 复习".split()
+    )
+    hsk3 = set(
+        "搬家 家具 打扫 钥匙 空调 "
+        "警察 身份证 突然 危险 雨伞 "
+        "答案 听力 录音 理解 标准 "
+        "演唱会 高铁 晚点 着急 睡着 "
+        "留学 签证 大使馆 行李 出差 "
+        "变化 环境 污染 气候 互联网 "
+        "刷牙 赶紧 准时 容易 消息 "
+        "取消 情况 经验 手续 密码 "
+        "会议 邮件 处理 感兴趣 果汁 "
+        "推荐 文化 旅馆 技术 支付 "
+        "散步 聊天 锻炼 温暖 新鲜 "
+        "同意 决定 目标 继续 世界".split()
+    )
+    for unit in [
+        course / "f2.json",
+        *sorted(course.glob("hsk1-u*.json")),
+        *sorted(course.glob("hsk2-u*.json")),
+        *sorted(course.glob("hsk3-u*.json")),
+    ]:
+        for lesson in json.loads(unit.read_text())["lessons"]:
+            for item in lesson["words"]:
+                word = item["word"]
+                if unit.stem.startswith("hsk2-") and unit.stem != "hsk2-u1" and word not in hsk2:
+                    continue
+                if unit.stem.startswith("hsk3-") and word not in hsk3:
+                    continue
+                reading = item["pinyin"].lower().replace("u:", "v").replace("ü", "v")
+                syllables = reading.split()
+                # This renderer cannot teach fused erhua or a neutral tone in isolation.
+                if not all(re.fullmatch(r"[a-z]+[1-5]", s) for s in syllables):
+                    continue
+                if "r5" in syllables or (len(syllables) == 1 and reading.endswith("5")):
+                    continue
+                tones = [int(s[-1]) for s in syllables]
+                for index, following in enumerate(tones[1:]):
+                    if tones[index] == 3 and following == 3:
+                        tones[index] = 2
+                # The manifest retains the tones taught on the card.
+                if word in {"一下", "一定", "不错", "不过"}:
+                    tones[0] = 2
+                yield word, (reading, phones_for(word, reading, tones))
+    # Add alternates after course entries to preserve their primary file names.
+    for word, reading in (("行", "hang2"), ("中", "zhong4"), ("长", "chang2"), ("长", "zhang3")):
+        yield word, (reading, phones_for(word, reading, [int(reading[-1])]))
 
 
 def aishell_phones(base):
@@ -342,15 +659,17 @@ def check_audio(target, tone, sid):
         raise ValueError(f"{target}: check tone {tone}, semitone contour {contour}")
 
 
-def render(tts, word, sid):
+def render(tts, word, reading, phones, encoded_text, sid, alternate=False):
     name = "-".join(format(ord(c), "x") for c in word)
+    if alternate:
+        name += "-" + reading.replace(" ", "-")
     target = OUT / f"{name}-{sid}.mp3"
-    reading, phones = words[word]
     syllables = len(phones) // 3
     tone = int(reading[-1]) if syllables == 1 else None
     target_voicing = 32 if tone else 27 * syllables
-    if "--resume" in sys.argv and target.exists():
-        check_audio(target, tone, sid)
+    if target.exists() and ("--resume" in sys.argv or "--missing-only" in sys.argv):
+        if "--resume" in sys.argv:
+            check_audio(target, tone, sid)
         return
     candidates = []
     for i, speed in enumerate(
@@ -379,9 +698,9 @@ def render(tts, word, sid):
     ):
         if tone is None and len(candidates) >= 3:
             break
-        last = word.rstrip("”\"")[-1]
+        last = word.rstrip('”"')[-1]
         punctuation = last if last in "。？！" else "。" if i % 2 else ""
-        audio = tts.generate(encoded[word] + punctuation, sid=sid, speed=speed)
+        audio = tts.generate(encoded_text + punctuation, sid=sid, speed=speed)
         x = np.asarray(audio.samples, dtype=np.float32)
         sr = audio.sample_rate
         if not np.isfinite(x).all() or np.max(abs(x)) < 0.01:
@@ -459,7 +778,11 @@ def encode(x, sr, target, tone, sid):
         temp.unlink(missing_ok=True)
 
 
-words = dict(examples())
+words = {word: {reading: phones} for word, (reading, phones) in examples()}
+for word, example in beginner_vocabulary():
+    # Explicitly voiced examples include connected-speech choices that must survive resume.
+    reading, phones = example
+    words.setdefault(word, {}).setdefault(reading, phones)
 with tempfile.TemporaryDirectory() as tmp:
     vocab = Path(tmp) / "lexicon.txt"
     # Sherpa consumes one lexicon entry per character, even for two-syllable words.
@@ -467,10 +790,15 @@ with tempfile.TemporaryDirectory() as tmp:
     symbols = {}
     encoded = {}
     pauses = {"、": "，", "，": "，", "：": "，", "。": "。", "？": "？", "！": "！"}
-    for word, (_, phones) in words.items():
+    samples = [
+        (word, reading, phones, index > 0)
+        for word, variants in words.items()
+        for index, (reading, phones) in enumerate(variants.items())
+    ]
+    for word, reading, phones, _ in samples:
         syllables = iter(tuple(phones[i : i + 3]) for i in range(0, len(phones), 3))
-        text = word.rstrip("”\"").rstrip("。？！")
-        encoded[word] = "".join(
+        text = re.sub(r"…+", "，", word.rstrip('”"').rstrip("。？！"))
+        encoded[word, reading] = "".join(
             pauses[char]
             if char in pauses
             else symbols.setdefault(next(syllables), chr(0x5600 + len(symbols)))
@@ -486,11 +814,18 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     model = sherpa.OfflineTtsModelConfig(vits=vits, num_threads=1)
     tts = sherpa.OfflineTts(sherpa.OfflineTtsConfig(model=model, max_num_sentences=1))
-    for word, (reading, phones) in words.items():
+    for word, reading, phones, alternate in samples:
         print(word, reading, *phones, flush=True)
         for sid in SPEAKERS:
-            render(tts, word, sid)
+            render(tts, word, reading, phones, encoded[word, reading], sid, alternate)
 Path("src/features/words/drillReadings.json").write_text(
-    json.dumps({w: r for w, (r, _) in words.items()}, ensure_ascii=False, indent=2)
+    json.dumps(
+        {
+            word: next(iter(variants)) if len(variants) == 1 else list(variants)
+            for word, variants in words.items()
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
     + "\n"
 )

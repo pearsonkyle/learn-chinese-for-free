@@ -5,14 +5,16 @@ import type { ReadingGroup } from '../../engines/dictionary/readings';
 import type { WordEntry } from '../../engines/dictionary/types';
 import { ToneContour } from '../learn/parts';
 import { useWordsMessages } from '../words/messages';
+import { PracticeVoices } from '../words/PracticeVoices';
+import { practiceRecording } from '../words/practiceAudio';
 import { displayPinyin, writtenForm } from '../words/reading';
 import { useVoice, type ChineseVoice } from '../words/voiceContext';
 import { useWords } from '../words/wordsContext';
 
 /**
  * A reading as a coloured bubble, Mandarin or Cantonese, with its tone's
- * pitch shape. A tap says it: a Mandarin reading plays its recording when
- * the word sounds pack has one (中 zhòng on its own). Otherwise the
+ * pitch shape. A tap says it: a Mandarin reading plays an exact recording
+ * when available (中 zhòng on its own). Otherwise the
  * character alone for its usual reading, and a word for another reading,
  * since a voice reads a lone character the usual way (中 alone is always
  * zhōng, so zhòng is said in 看中).
@@ -35,7 +37,9 @@ function ReadingChip({
 }): JSX.Element {
   const t = useWordsMessages().char;
   const voice = useVoice();
-  const recorded = language === 'mandarin' && voice.hasRecording(char, numbered);
+  const recorded =
+    language === 'mandarin' &&
+    (voice.hasRecording(char, numbered) || !!practiceRecording(char, numbered));
   const label = t.playReading(reading, recorded ? null : word);
   return (
     <button
@@ -133,6 +137,14 @@ export function CharReadings({
               {cantoneseFirst ? [...cantonese, mandarin] : [mandarin, ...cantonese]}
             </div>
             <p className="reading-meanings">{group.definitions.join('; ')}</p>
+            {groups.length > 1 && practiceRecording(char, group.pinyin) && (
+              <PracticeVoices
+                text={char}
+                reading={group.pinyin}
+                collapsed
+                summary={displayPinyin(group.pinyin)}
+              />
+            )}
             {group.example && (
               <p className="small muted reading-example">
                 {t.asIn}{' '}

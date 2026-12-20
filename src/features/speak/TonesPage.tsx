@@ -255,6 +255,14 @@ export default function TonesPage(): JSX.Element {
           .join(' ')
       : undefined;
   const reading = codeFor(entry?.readings ?? []);
+  const groupSize = set?.id === 'single' ? 4 : set?.id === 'sounds' ? 2 : 0;
+  const groupStart = groupSize ? at - (at % groupSize) : at;
+  const sequence = groupSize
+    ? items.slice(groupStart, groupStart + groupSize).map(({ text, readings }) => ({
+        text,
+        reading: readings.join(' '),
+      }))
+    : undefined;
   const listen = (text: string, code: string | undefined, rate: number) => {
     player.stop();
     const demo = speech === 'mandarin' ? practiceRecording(text, code) : undefined;
@@ -368,6 +376,7 @@ export default function TonesPage(): JSX.Element {
                 text={entry.text}
                 language={speech}
                 reading={reading}
+                sequence={sequence}
                 disabled={busy}
                 beforePlay={() => {
                   player.stop();

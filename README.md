@@ -129,7 +129,13 @@ choose **Read aloud** to listen at the selected speed. Vocabulary and questions
 follow the original course language. [See the larger desktop readings](docs/images/story-work.png).
 
 Open **Compare Mandarin voices** below any line in the HSK 1 greeting, family,
-work and Saturday stories to hear it in six voices, including offline.
+work, Saturday and café stories or the HSK 2 Great Wall story. Hear four female
+and four male synthetic voices offline. The same comparison and slow playback
+controls are available in Pinyin practice, shadowing and on supported lesson
+vocabulary, including every word and grammar example in the HSK 2 travel unit.
+In Pinyin practice, turn on **Play both sounds** to hear a contrast in the same
+voice. Try **mǎi / mài** to hear how the tone changes “buy” to “sell.” On a
+character page, open a comparison beside a specific reading to hear it on its own.
 
 For a character’s backstory, open **Learn → Character stories → All 33** and
 search by name or title in English or Chinese. Start with

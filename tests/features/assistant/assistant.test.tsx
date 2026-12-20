@@ -193,7 +193,12 @@ describe('the helper', () => {
     ).toBeInTheDocument();
     expect(within(panel).queryByRole('note')).toBeNull();
     const group = within(panel).getByRole('group', { name: 'Compare Mandarin voices' });
-    expect(within(group).getAllByRole('button')).toHaveLength(4);
+    expect(within(group).getAllByRole('button', { name: /^(Female|Male) \d$/ })).toHaveLength(8);
+    expect(
+      within(group).getByRole('button', { name: 'Play female then male' }),
+    ).toBeInTheDocument();
+    expect(within(group).getByRole('button', { name: 'Female 4' })).toBeEnabled();
+    expect(within(group).getByRole('button', { name: 'Male 4' })).toBeEnabled();
   });
 
   it('opens a page for the learner and can undo it', async () => {

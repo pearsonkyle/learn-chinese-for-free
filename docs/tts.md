@@ -145,19 +145,41 @@ before any public or commercial release.
 
 ## Mandarin practice voices
 
-The Pinyin and tone drills use six AISHELL-3 speakers, three female and three
-male. The app caches the MP3s with its service worker. Lesson cards, story lines,
+The Pinyin and tone drills use eight AISHELL-3 speakers, four female and four
+male. The labels follow the [AISHELL-3 speaker metadata](https://huggingface.co/datasets/AISHELL/AISHELL-3/blob/main/spk-info.txt).
+The app caches the MP3s with its service worker. Lesson cards, story lines,
 exercises, shadowing, review answers, writing practice, the counting drill and word details
 reuse a file only for a matching reading when one is shown.
 **Slow playback** keeps the speaker's pitch while playing their example at 0.75×.
+In **Pinyin sounds**, turn on **Play both sounds** to hear a sound pair in the
+same voice and at the same rate. Try **zǎo / zhǎo** for the initial consonant
+or **mǎi / mài** for the difference between tones three and four. In **Single tones**, turn on **Play all four
+tones** to hear the current syllable in tone order from the selected speaker.
+Open the voice comparison under a syllable in **Sound by sound** to hear its
+pronunciation in that word.
 The optional Mandarin cast provides live synthesis for other text.
 The examples are synthetic. Tone changes apply to the spoken form while
 the lookup key retains the dictionary reading.
+The bundled lesson vocabulary covers the Pinyin foundations and HSK 1 words that
+the renderer can pronounce from the course pinyin. Fused erhua and isolated neutral particles
+use the app's other pronunciation sources when available.
+Every HSK 2 and HSK 3 unit has a selection of bundled practice words. The voice picker follows
+the lesson reading when the app includes multiple pronunciations, such as
+**xué sheng** and **xué shēng** for 学生.
+The HSK 2 travel unit includes every vocabulary word and grammar example.
+Character pages offer comparison audio for supported individual readings, such as
+**xíng** and **háng** for 行, so learners can hear each one beside its meaning.
+The café, dates, talent show, Great Wall and basketball stories include
+comparison audio for every line. The lost-phone story includes comparison
+audio for nine lines. Its line with 哪儿 keeps the original narration for
+the fused **nǎr** sound. The same comparison recordings are available in shadowing.
 The generator converts the lesson's pinyin directly to the model's sound
 tokens, so words with multiple readings use the reading taught in context,
 such as **shuì jiào** for 睡觉 and **yín háng** for 银行. Open **Compare Mandarin
 voices** below a supported story line to listen to the same phrase in different
-voices. Story narration keeps its character voice.
+voices. **Play female then male** plays two takes in sequence at the selected
+speed and selects a different pair each time. Story narration keeps its
+character voice.
 
 To rebuild from the repository root, use Python 3.10+, NumPy, sherpa-onnx,
 praat-parselmouth and ffmpeg with an extracted vits-icefall-zh-aishell3 model.
@@ -167,6 +189,7 @@ python scripts/sounds/drill-voices.py /path/to/vits-icefall-zh-aishell3 --resume
 ```
 
 With `--resume`, the script checks existing files and renders missing ones.
+Use `--missing-only` to add takes without decoding files that already exist.
 Omit it to regenerate all takes when changing the lexicon, tones or speakers.
 Commit the MP3s and `src/features/words/drillReadings.json` together.
 The script checks decoded levels and duration, then measures the isolated

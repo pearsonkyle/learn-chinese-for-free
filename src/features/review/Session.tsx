@@ -170,7 +170,8 @@ export function Session({
     setState((now) => (now.revealed ? now : { ...now, revealed: true, attempt }));
   };
   const voiceFor = currentCard?.lang === 'zh-HK' ? 'cantonese' : 'mandarin';
-  const canSpeak = voice.canSpeak(voiceFor);
+  const reviewReading = info?.romanisation || undefined;
+  const canSpeak = voice.canSpeak(voiceFor, info?.spoken, reviewReading);
   const counts = queueCounts({ ...state, now: state.shownAt });
   const left = counts.learning + counts.due + counts.fresh;
   const intervals = currentCard ? previewIntervals(currentCard, state.shownAt) : null;
@@ -180,7 +181,7 @@ export function Session({
 
   const speak = (): void => {
     if (info) {
-      voice.speak(info.spoken, voiceFor, 0.9);
+      voice.speak(info.spoken, voiceFor, 0.9, undefined, undefined, reviewReading);
     }
   };
 
@@ -491,7 +492,7 @@ export function Session({
           onWritten={written}
         />
         {state.revealed && (
-          <PracticeVoices text={info.spoken} language={voiceFor} reading={info.romanisation} />
+          <PracticeVoices text={info.spoken} language={voiceFor} reading={reviewReading} />
         )}
         {state.revealed && (
           <div className="row tight wrap review-card-actions">

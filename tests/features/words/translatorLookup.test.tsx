@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
+import { practiceRecording } from '../../../src/features/words/practiceAudio';
 import TranslatorLookup from '../../../src/features/words/TranslatorLookup';
 import type { VoiceApi } from '../../../src/features/words/voiceContext';
 import { learningFixtures } from './learningSetup';
@@ -29,8 +30,9 @@ describe('tap-to-learn in the translator', () => {
     );
     const sheet = await screen.findByRole('dialog', { name: 'Word' });
     expect(await within(sheet).findByText('bank')).toBeInTheDocument();
-    await user.click(within(sheet).getByRole('button', { name: 'Original' }));
-    // With the word's reading, so a recording of 银行 yín háng could be played.
+    const recording = practiceRecording('银行', 'yin2 hang2', 6);
+    expect(recording).toBeDefined();
+    await user.click(within(sheet).getByRole('button', { name: 'Female 1' }));
     expect(api.speak).toHaveBeenCalledWith(
       '银行',
       'mandarin',
@@ -38,6 +40,9 @@ describe('tap-to-learn in the translator', () => {
       undefined,
       undefined,
       'yin2 hang2',
+      1,
+      6,
+      recording,
     );
   });
 

@@ -140,6 +140,26 @@ export function SoundGuide({
       '舌尖位置相同。发 n 时气流走鼻腔，发 l 时气流从舌头两侧通过。',
       '舌尖位置相同。發 n 時氣流走鼻腔，發 l 時氣流從舌頭兩側通過。',
     ),
+    t(
+      'Keep your tongue in the same high, forward position. Spread your lips for yī and round them for yū.',
+      '舌头位置都靠前、抬高。发 yī 时嘴唇向两边展开，发 yū 时圆唇。',
+      '舌頭位置都靠前、抬高。發 yī 時嘴唇向兩邊展開，發 yū 時圓唇。',
+    ),
+    t(
+      'Both start with li. End liàn with the tongue tip and liàng with the back of the tongue. Listen for how the vowel changes too.',
+      '两个音都以 li 开头。liàn 用舌尖收尾，liàng 用舌根收尾。也听听元音的变化。',
+      '兩個音都以 li 開頭。liàn 用舌尖收尾，liàng 用舌根收尾。也聽聽元音的變化。',
+    ),
+    t(
+      'Keep the vowel and tone the same. Move your tongue tip back slightly for zh.',
+      '韵母和声调不变。发 zh 时舌尖稍向后卷。',
+      '韻母和聲調不變。發 zh 時舌尖稍向後捲。',
+    ),
+    t(
+      'Keep the consonant and vowel the same. Listen for the low dip in mǎi and the sharp fall in mài.',
+      '声母和韵母不变。听 mǎi 的低转折和 mài 的快速下降。',
+      '聲母和韻母不變。聽 mǎi 的低轉折和 mài 的快速下降。',
+    ),
   ];
   const groups = [
     t(
@@ -185,9 +205,9 @@ export function SoundGuide({
       {contrast && (
         <small>
           {t(
-            'Listen for the consonant or vowel. The chart checks pitch only.',
-            '听声母或韵母的区别。图表只检测音高。',
-            '聽聲母或韻母的區別。圖表只檢測音高。',
+            'Listen for what changes between the two examples. The chart checks pitch only.',
+            '听听两个发音哪里不同。图表只检测音高。',
+            '聽聽兩個發音哪裡不同。圖表只檢測音高。',
           )}
         </small>
       )}

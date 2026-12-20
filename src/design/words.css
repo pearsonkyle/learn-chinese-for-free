@@ -756,9 +756,9 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-@container (min-width: 17rem) {
+@container (min-width: 22rem) {
   .practice-voice-buttons {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 .practice-voice-buttons .btn {
@@ -766,6 +766,15 @@
   min-width: 0;
   gap: 0.3rem;
   padding: 0.4rem 0.25rem;
+  font-size: 0.92rem;
+}
+
+.practice-voice-options {
+  justify-content: center;
+}
+
+.practice-voice-contrast {
+  min-height: 44px;
   font-size: 0.92rem;
 }
 

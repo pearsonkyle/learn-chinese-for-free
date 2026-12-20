@@ -108,13 +108,12 @@ describe('character page', () => {
       'cantonese',
     );
     expect(within(row).getByText('row; line; commercial firm')).toBeInTheDocument();
-    expect(
-      within(row).getByRole('button', { name: /^Mandarin · Play háng, said in 银行$/ }),
-    ).toBeInTheDocument();
+    expect(within(row).getByRole('button', { name: /^Mandarin · Play háng$/ })).toBeInTheDocument();
     expect(
       within(row).getByRole('button', { name: /^Cantonese · Play hong4, said in 银行$/ }),
     ).toBeInTheDocument();
-    // The other reading is said in a word, which opens like any word.
+    expect(within(row).getByText('Compare Mandarin voices · háng')).toBeInTheDocument();
+    // The example word can still be opened for the reading in context.
     const user = userEvent.setup();
     await user.click(within(row).getByRole('button', { name: /^银行/ }));
     expect(within(await openDialog('Word')).getByText('bank')).toBeInTheDocument();
@@ -131,6 +130,7 @@ describe('character page', () => {
     expect(
       within(first)
         .getAllByRole('button')
+        .filter((button) => button.classList.contains('reading-chip'))
         .map((button) => button.classList.contains('cantonese')),
     ).toEqual([true, false]);
   });

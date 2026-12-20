@@ -649,6 +649,18 @@
   white-space: nowrap;
 }
 
+@media (max-width: 30rem) {
+  .word-table th,
+  .word-table td {
+    padding-inline: 5px;
+    overflow-wrap: anywhere;
+  }
+
+  .word-table th {
+    white-space: normal;
+  }
+}
+
 .note-card h3 {
   margin: 0;
 }

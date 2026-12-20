@@ -157,7 +157,7 @@ export default function CharPage(): JSX.Element {
             {charsLoaded.status !== 'loading' && !info && (
               <p className="muted">{t.char.unknown(char)}</p>
             )}
-            <VoicePair text={char} />
+            <VoicePair text={char} reading={groups[0]?.pinyin} />
             {settings.track !== 'mandarin' && <VoicePair text={char} language="cantonese" />}
             {groups.length > 0 && <CharReadings char={char} groups={groups} lang={lang} />}
             {info && (

@@ -416,7 +416,7 @@ try {
     .locator('.word-picture img')
     .first()
     .evaluate((img) => img.decode());
-  const speakers = ['Female 1', 'Female 2', 'Female 3', 'Male 1', 'Male 2', 'Male 3'];
+  const speakers = Array.from({ length: 4 }, (_, i) => [`Female ${i + 1}`, `Male ${i + 1}`]).flat();
   const comparison = page.getByRole('group', { name: 'Compare Mandarin voices' }).first();
   for (const name of speakers) {
     const count = await page.evaluate(() => window.__played.length);
@@ -440,17 +440,25 @@ try {
   const normalDuration = await page.evaluate(() => window.__played.at(-1));
   const beforeSlow = await page.evaluate(() => window.__played.length);
   await comparison.getByRole('checkbox', { name: 'Slow playback' }).check();
-  await comparison.getByRole('button', { name: 'Male 3', exact: true }).click();
+  await comparison.getByRole('button', { name: 'Male 4', exact: true }).click();
   await page.waitForFunction((n) => window.__played.length > n, beforeSlow);
   const slowDuration = await page.evaluate(() => window.__played.at(-1));
   if (Math.abs(slowDuration * 0.75 - normalDuration) > 0.01) {
     throw new Error('Expected the same Pinyin voice at 0.75× speed');
   }
+  await comparison.getByRole('checkbox', { name: 'Slow playback' }).uncheck();
+  const beforeVoiceContrast = await page.evaluate(() => window.__played.length);
+  await comparison.getByRole('button', { name: 'Play female then male', exact: true }).click();
+  await page.waitForFunction((n) => window.__played.length >= n + 2, beforeVoiceContrast);
+  const beforePair = await page.evaluate(() => window.__played.length);
+  await comparison.getByRole('checkbox', { name: 'Play both sounds' }).check();
+  await comparison.getByRole('button', { name: 'Female 1', exact: true }).click();
+  await page.waitForFunction((n) => window.__played.length >= n + 2, beforePair);
 
   log.at('offline beginner vocabulary comparison');
   await page.goto(BASE + 'dictionary/' + encodeURIComponent('银行'));
   const bankVoices = page.getByRole('group', { name: 'Compare Mandarin voices' }).first();
-  for (const name of ['Female 3', 'Male 3']) {
+  for (const name of ['Female 4', 'Male 4']) {
     const count = await page.evaluate(() => window.__played.length);
     await bankVoices.getByRole('button', { name, exact: true }).click();
     await page.waitForFunction((n) => window.__played.length > n, count);
@@ -464,7 +472,7 @@ try {
     page.getByRole('button', { name: 'Listen', exact: true }),
     page.getByRole('button', { name: 'Slowly', exact: true }),
     shadowing.getByRole('button', { name: 'Female 2', exact: true }),
-    shadowing.getByRole('button', { name: 'Male 3', exact: true }),
+    shadowing.getByRole('button', { name: 'Male 4', exact: true }),
   ]) {
     const count = await page.evaluate(() => window.__played.length);
     await button.click();
@@ -475,18 +483,28 @@ try {
   }
 
   log.at('offline story pronunciation');
-  await page.goto(BASE + 'learn/story/hsk1-saturday');
-  const storyLine = page.locator('.story-line').filter({
-    has: page.getByRole('button', { name: 'Play line 4', exact: true }),
-  });
-  await storyLine.locator('summary').click();
-  for (const name of ['Female 3', 'Male 3']) {
-    const count = await page.evaluate(() => window.__played.length);
-    await storyLine.getByRole('button', { name, exact: true }).click();
-    await page.waitForFunction(
-      (n) => window.__played.length > n && window.__played.at(-1) > 0,
-      count,
-    );
+  for (const [story, line] of [
+    ['hsk1-saturday', 4],
+    ['hsk1-cafe', 5],
+    ['hsk1-dates', 8],
+    ['hsk1-talent', 4],
+    ['hsk1-phone', 4],
+    ['hsk2-travel', 2],
+    ['hsk2-team', 5],
+  ]) {
+    await page.goto(BASE + 'learn/story/' + story);
+    const storyLine = page.locator('.story-line').filter({
+      has: page.getByRole('button', { name: `Play line ${line}`, exact: true }),
+    });
+    await storyLine.locator('summary').click();
+    for (const name of ['Female 4', 'Male 4']) {
+      const count = await page.evaluate(() => window.__played.length);
+      await storyLine.getByRole('button', { name, exact: true }).click();
+      await page.waitForFunction(
+        (n) => window.__played.length > n && window.__played.at(-1) > 0,
+        count,
+      );
+    }
   }
 
   log.at('offline writing and counting pronunciation');
@@ -498,7 +516,7 @@ try {
     const scope = counting ? strip : page;
     await scope.locator('.practice-voice-details > summary').click();
     const count = await page.evaluate(() => window.__played.length);
-    await scope.getByRole('button', { name: 'Male 3', exact: true }).click();
+    await scope.getByRole('button', { name: 'Male 4', exact: true }).click();
     await page.waitForFunction(
       (n) => window.__played.length > n && window.__played.at(-1) > 0,
       count,
@@ -511,18 +529,59 @@ try {
     localStorage.setItem('learn-settings', JSON.stringify({ experience: 'classic' }));
     return saved;
   });
-  await page.goto(BASE + 'learn/hsk1-u4-l1');
-  const wordRow = page.getByRole('row').filter({
-    has: page.getByRole('rowheader', { name: '工作', exact: true }),
+  for (const [lesson, word, file] of [
+    ['hsk1-u6-l3', '图书馆', '56fe-4e66-9986'],
+    ['hsk1-u1-l2', '学生', '5b66-751f-xue2-sheng5'],
+    ['hsk2-u1-l3', '护照', '62a4-7167'],
+    ['hsk2-u5-l2', '检查', '68c0-67e5'],
+  ]) {
+    await page.goto(BASE + 'learn/' + lesson);
+    const wordRow = page.getByRole('row').filter({
+      has: page.getByRole('rowheader', { name: word, exact: true }),
+    });
+    await wordRow.locator('summary').press('Enter');
+    for (const [name, id] of [
+      ['Female 4', 67],
+      ['Male 4', 21],
+    ]) {
+      const count = await page.evaluate(() => window.__played.length);
+      const [response] = await Promise.all([
+        page.waitForResponse(BASE + `pronunciation/${file}-${String(id)}.mp3`),
+        wordRow.getByRole('button', { name, exact: true }).click(),
+      ]);
+      if (!response.ok()) throw new Error(`${word}: offline example unavailable for ${name}`);
+      await page.waitForFunction(
+        (n) => window.__played.length > n && window.__played.at(-1) > 0,
+        count,
+      );
+    }
+  }
+  await page.goto(BASE + 'learn/f2-l2');
+  const neutralTone = page
+    .locator('.examples li')
+    .filter({ hasText: 'Is mum scolding the horse?' });
+  await neutralTone.locator('summary').press('Enter');
+  const beforeNeutral = await page.evaluate(() => window.__played.length);
+  await neutralTone.getByRole('button', { name: 'Female 4', exact: true }).click();
+  await page.waitForFunction((n) => window.__played.length > n, beforeNeutral);
+
+  log.at('offline alternate character reading');
+  await page.goto(BASE + 'char/' + encodeURIComponent('行'));
+  const hang = page.locator('.reading-group').filter({
+    has: page.getByText('Compare Mandarin voices · háng', { exact: true }),
   });
-  await wordRow.locator('summary').press('Enter');
-  for (const name of ['Female 3', 'Male 3']) {
+  await hang.locator('summary').press('Enter');
+  for (const [name, id] of [
+    ['Female 4', 67],
+    ['Male 4', 21],
+  ]) {
     const count = await page.evaluate(() => window.__played.length);
-    await wordRow.getByRole('button', { name, exact: true }).click();
-    await page.waitForFunction(
-      (n) => window.__played.length > n && window.__played.at(-1) > 0,
-      count,
-    );
+    const [response] = await Promise.all([
+      page.waitForResponse(BASE + `pronunciation/884c-hang2-${String(id)}.mp3`),
+      hang.getByRole('button', { name, exact: true }).click(),
+    ]);
+    if (!response.ok()) throw new Error(`Could not play háng offline for ${name}`);
+    await page.waitForFunction((n) => window.__played.length > n, count);
   }
   await page.evaluate((saved) => {
     if (saved === null) localStorage.removeItem('learn-settings');

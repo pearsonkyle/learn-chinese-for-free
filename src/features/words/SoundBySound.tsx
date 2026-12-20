@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, type JSX } from 'react';
 import { soundParts, type SoundPart } from '../../engines/sounds/parts';
 import { ToneContour } from '../learn/parts';
 import { useWordsMessages } from './messages';
+import { PracticeVoices } from './PracticeVoices';
+import { practiceRecording } from './practiceAudio';
 import { displayPinyin } from './reading';
 import { useVoice } from './voiceContext';
 
@@ -64,7 +66,12 @@ export function SoundBySound({
     [],
   );
 
-  if (parts.length < 2 || !parts.every((part) => voice.hasRecording(part.char, part.said))) {
+  if (
+    parts.length < 2 ||
+    !parts.every(
+      (part) => voice.hasRecording(part.char, part.said) || practiceRecording(part.char, part.said),
+    )
+  ) {
     return null;
   }
 
@@ -177,6 +184,16 @@ export function SoundBySound({
           );
         })}
       </ol>
+      {parts.map((part, i) => (
+        <PracticeVoices
+          key={i}
+          text={part.char}
+          reading={part.said}
+          collapsed
+          summary={displayPinyin(part.said)}
+          beforePlay={quiet}
+        />
+      ))}
       {changed.map((part) => (
         <p key={part.written + part.char} className="small muted">
           {t.change(
