@@ -77,10 +77,7 @@
   "她": "ta1",
   "水": "shui3",
   "茶": "cha2",
-  "中": [
-    "zhong1",
-    "zhong4"
-  ],
+  "中": ["zhong1", "zhong4"],
   "人": "ren2",
   "大": "da4",
   "小": "xiao3",
@@ -118,10 +115,7 @@
   "下班": "xia4 ban1",
   "开会": "kai1 hui4",
   "早饭": "zao3 fan4",
-  "学生": [
-    "xue2 sheng1",
-    "xue2 sheng5"
-  ],
+  "学生": ["xue2 sheng1", "xue2 sheng5"],
   "不客气": "bu4 ke4 qi5",
   "对不起": "dui4 bu5 qi3",
   "没关系": "mei2 guan1 xi5",
@@ -379,10 +373,7 @@
   "生病": "sheng1 bing4",
   "下雨": "xia4 yu3",
   "不行": "bu4 xing2",
-  "行": [
-    "xing2",
-    "hang2"
-  ],
+  "行": ["xing2", "hang2"],
   "请进": "qing3 jin4",
   "请坐": "qing3 zuo4",
   "试": "shi4",
@@ -516,8 +507,5 @@
   "处理": "chu3 li3",
   "感兴趣": "gan3 xing4 qu4",
   "果汁": "guo3 zhi1",
-  "长": [
-    "chang2",
-    "zhang3"
-  ]
+  "长": ["chang2", "zhang3"]
 }

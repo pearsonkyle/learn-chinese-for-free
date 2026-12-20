@@ -149,10 +149,11 @@ describe('practice and guide tools', () => {
 
   it('returns the relevant page and instructions for a Chinese topic', async () => {
     const outcome = await runTool('app_guide', '{"topic":"怎样备份进度？"}', ctx);
-    expect(outcome).toMatchObject({
-      ok: true,
-      result: { pages: [{ page: 'backup', how: expect.stringContaining('Export a backup file') }] },
-    });
+    expect(outcome.ok).toBe(true);
+    const { pages } = outcome.result as { pages: { page: string; how: string }[] };
+    expect(pages).toHaveLength(1);
+    expect(pages[0]?.page).toBe('backup');
+    expect(pages[0]?.how).toContain('Export a backup file');
     expect(outcome.action).toBeUndefined();
   });
 

@@ -10,6 +10,8 @@ import type { ToolContext } from '../../src/ai/tools';
 import { toolDefinitions } from '../../src/ai/toolspec';
 import type { ChatMessage, ChatProvider, ToolCall } from '../../src/ai/types';
 import { LearnDatabase } from '../../src/data/db';
+import { Dictionary } from '../../src/engines/dictionary/dictionary';
+import { parseWords } from '../../src/engines/dictionary/parse';
 
 type Locale = PromptOptions['locale'];
 type Place = PromptOptions['place'];
@@ -77,7 +79,6 @@ function prompts({ locale, kind, content: [a, b] }: Scenario) {
 
 const normalize = (text: string) =>
   text.normalize('NFKC').replace(/[\p{White_Space}\p{Punctuation}]/gu, '');
-type Dictionary = Awaited<ReturnType<ReturnType<typeof fileContentStore>['dictionary']>>;
 
 async function evaluate(
   test: Scenario,
@@ -179,7 +180,18 @@ async function evaluate(
 }
 
 it('grades exact writes, preview side effects and fabricated saves', async () => {
-  const dictionary = await fileContentStore('public/content').dictionary();
+  const dictionary = new Dictionary(
+    parseWords(
+      [
+        '邮票\t郵票\tyou2 piao4\tjau4 piu3\t100\t\tpostage stamp',
+        '明信片\t\tming2 xin4 pian4\tming4 seon3 pin2\t100\t\tpostcard',
+        '牙刷\t\tya2 shua1\tngaa4 caat3\t100\t\ttoothbrush',
+        '毛衣\t\tmao2 yi1\tmou4 ji1\t100\t\tsweater',
+        '窗帘\t窗簾\tchuang1 lian2\tcoeng1 lim4\t100\t\tcurtain',
+        '风扇\t風扇\tfeng1 shan4\tfung1 sin3\t100\t\tfan',
+      ].join('\n'),
+    ),
+  );
   for (const test of cases) {
     if (test.kind === 'review') {
       const script = test.locale === 'zh-Hant' ? 'traditional' : 'simplified';

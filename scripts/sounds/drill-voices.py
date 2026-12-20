@@ -818,14 +818,12 @@ with tempfile.TemporaryDirectory() as tmp:
         print(word, reading, *phones, flush=True)
         for sid in SPEAKERS:
             render(tts, word, reading, phones, encoded[word, reading], sid, alternate)
-Path("src/features/words/drillReadings.json").write_text(
-    json.dumps(
-        {
-            word: next(iter(variants)) if len(variants) == 1 else list(variants)
-            for word, variants in words.items()
-        },
-        ensure_ascii=False,
-        indent=2,
+readings = []
+for word, variants in words.items():
+    reading = next(iter(variants)) if len(variants) == 1 else list(variants)
+    readings.append(
+        f"  {json.dumps(word, ensure_ascii=False)}: {json.dumps(reading, ensure_ascii=False)}"
     )
-    + "\n"
+Path("src/features/words/drillReadings.json").write_text(
+    "{\n" + ",\n".join(readings) + "\n}\n"
 )

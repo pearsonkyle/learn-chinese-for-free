@@ -9,6 +9,8 @@ import { runTool, type ToolContext } from '../../src/ai/tools';
 import { toolDefinitions } from '../../src/ai/toolspec';
 import type { ChatMessage, ChatProvider } from '../../src/ai/types';
 import { LearnDatabase } from '../../src/data/db';
+import { Dictionary } from '../../src/engines/dictionary/dictionary';
+import { parseWords } from '../../src/engines/dictionary/parse';
 
 const cases = [
   { locale: 'zh-Hans', place: 'app', added: '油画', already: '毛笔', missing: '彩漪匣' },
@@ -167,7 +169,21 @@ async function exercise(test: Scenario, model: ChatProvider, dictionary: Diction
 }
 
 it('grades partial saves and follow-up recall through the real review tool', async () => {
-  const dictionary = await fileContentStore('public/content').dictionary();
+  // The scripted check also runs on a clean checkout before the content build.
+  const dictionary = new Dictionary(
+    parseWords(
+      [
+        '油画\t油畫\tyou2 hua4\tjau4 waa2\t100\t\toil painting',
+        '毛笔\t毛筆\tmao2 bi3\tmou4 bat1\t100\t\twriting brush',
+        '港口\t\tgang3 kou3\tgong2 hau2\t100\t\tport',
+        '轮船\t輪船\tlun2 chuan2\tleon4 syun4\t100\t\tship',
+        '种子\t種子\tzhong3 zi5\tzung2 zi2\t100\t\tseed',
+        '花盆\t\thua1 pen2\tfaa1 pun4\t100\t\tflowerpot',
+        '饼干\t餅乾\tbing3 gan1\tbeng2 gon1\t100\t\tbiscuit',
+        '杏仁\t\txing4 ren2\thang6 jan4\t100\t\talmond',
+      ].join('\n'),
+    ),
+  );
   for (const test of cases) {
     const { receipt } = prompts(test);
     for (const incorrect of [false, true]) {
