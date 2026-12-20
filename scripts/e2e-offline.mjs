@@ -353,7 +353,7 @@ try {
   console.log('Offline scene layers decoded:', artwork.size);
   log.at('digit fallback');
   await page.goto(BASE + 'clips/count-01');
-  await page.locator('.number-strip summary').click();
+  await page.locator('.number-strip > summary').click();
   await page.evaluate(() => {
     const original = window.fetch;
     window.digitRequests = [];
