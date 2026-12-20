@@ -126,7 +126,7 @@ export function WordCard({ word, lesson }: { word: CourseWord; lesson: LessonTex
       <div className="row word-card-top">
         <WordPicture word={word} />
         <WordFace word={word} lesson={lesson} reading="show" />
-        <SpeakButton text={lesson.written(word)} lesson={lesson} reading={word.pinyin} />
+        <SpeakButton text={word.word} lesson={lesson} reading={word.pinyin} />
       </div>
       <p className="word-gloss">{word.gloss}</p>
       <PracticeVoices text={word.word} language={lesson.voice} reading={word.pinyin} />
@@ -154,9 +154,17 @@ export function WordTable({
               {lesson.written(word)}
             </th>
             <td className="pinyin">{shownReading(readingOf(word, lesson.lang), lesson.lang)}</td>
-            <td>{word.gloss}</td>
             <td>
-              <SpeakButton text={lesson.written(word)} lesson={lesson} reading={word.pinyin} />
+              {word.gloss}
+              <PracticeVoices
+                text={word.word}
+                language={lesson.voice}
+                reading={word.pinyin}
+                collapsed
+              />
+            </td>
+            <td>
+              <SpeakButton text={word.word} lesson={lesson} reading={word.pinyin} />
             </td>
           </tr>
         ))}
@@ -232,9 +240,10 @@ function Examples({
               source={source}
               translation={example.en}
             />
-            <SpeakButton text={lesson.display(example.zh)} lesson={lesson} />
+            <SpeakButton text={example.zh} lesson={lesson} />
           </span>
           <span className="muted small">{example.en}</span>
+          <PracticeVoices text={example.zh} language={lesson.voice} collapsed />
         </li>
       ))}
     </ul>

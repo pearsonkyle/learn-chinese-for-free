@@ -1,4 +1,5 @@
 import { PracticeVoices } from '../words/PracticeVoices';
+import { practiceRecording } from '../words/practiceAudio';
 import { useMemo, useRef, useState, type JSX } from 'react';
 import { useSettings } from '../../app/settings';
 import type { LessonLang } from '../../content/course';
@@ -56,6 +57,7 @@ export default function ShadowPage(): JSX.Element {
   const playful = settings.experience === 'playful';
 
   const clear = (): void => {
+    voice.stop();
     attempt.current += 1;
     setRecording(null);
     setRecognising(false);
@@ -138,6 +140,11 @@ export default function ShadowPage(): JSX.Element {
   });
   const busy = recorder.state === 'starting' || recorder.state === 'recording';
   const canRecord = recogniser.status === 'ready' && !recognising;
+  const listen = (rate: number): void => {
+    if (!line) return;
+    const sample = text.voice === 'mandarin' ? practiceRecording(line.zh) : undefined;
+    voice.speak(line.zh, text.voice, rate, undefined, undefined, undefined, 1, undefined, sample);
+  };
 
   const go = (next: number): void => {
     clear();
@@ -217,9 +224,9 @@ export default function ShadowPage(): JSX.Element {
             <button
               type="button"
               className="btn ghost"
-              disabled={!voice.canSpeak(text.voice) || busy}
+              disabled={!voice.canSpeak(text.voice, line.zh) || busy || recognising}
               onClick={() => {
-                voice.speak(line.zh, text.voice, 1);
+                listen(1);
               }}
             >
               {t.shadow.listen}
@@ -227,9 +234,9 @@ export default function ShadowPage(): JSX.Element {
             <button
               type="button"
               className="btn ghost"
-              disabled={!voice.canSpeak(text.voice) || busy}
+              disabled={!voice.canSpeak(text.voice, line.zh) || busy || recognising}
               onClick={() => {
-                voice.speak(line.zh, text.voice, 0.6);
+                listen(0.6);
               }}
             >
               {t.shadow.slow}
@@ -244,7 +251,6 @@ export default function ShadowPage(): JSX.Element {
                 className="btn"
                 disabled={!canRecord}
                 onClick={() => {
-                  voice.stop();
                   clear();
                   recorder.start();
                 }}

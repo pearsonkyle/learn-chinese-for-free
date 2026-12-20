@@ -747,19 +747,55 @@
   margin-inline: auto;
   text-align: center;
 }
-.practice-choices {
+.practice-voice-buttons {
   display: grid;
   gap: 0.4rem;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-@container (min-width: 28rem) {
-  .practice-choices {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+@container (min-width: 10rem) {
+  .practice-voice-buttons {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.practice-choices .btn {
+@container (min-width: 17rem) {
+  .practice-voice-buttons {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.practice-voice-buttons .btn {
   min-height: 44px;
+  min-width: 0;
   gap: 0.3rem;
   padding: 0.4rem 0.25rem;
   font-size: 0.92rem;
+}
+
+.practice-voice-speed {
+  align-items: center;
+  justify-self: center;
+  cursor: pointer;
+  display: flex;
+  gap: 0.45rem;
+  min-height: 44px;
+  padding-inline: 0.45rem;
+}
+
+.practice-voice-speed input {
+  margin: 0;
+}
+
+.practice-voice-details {
+  min-width: 0;
+}
+
+.practice-voice-details > summary {
+  width: fit-content;
+  cursor: pointer;
+  align-content: center;
+  min-height: 44px;
+  color: var(--c-soft);
+  font-size: 0.92rem;
+}
+
+.practice-voice-details .practice-voices {
+  margin-inline: 0;
 }

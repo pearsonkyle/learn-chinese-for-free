@@ -9,6 +9,7 @@ import { PageHeader, Pills } from '../../design/controls';
 import { XP } from '../../engines/progress/streak';
 import { clock } from '../../lib/clock';
 import { chineseLang } from '../words/reading';
+import { PracticeVoices } from '../words/PracticeVoices';
 import { StrokePlayer } from '../words/StrokePlayer';
 import { useChars, useContent, valueOf } from '../words/useContent';
 import { useWordsMessages } from '../words/messages';
@@ -95,9 +96,17 @@ export default function WritePage(): JSX.Element {
         </Link>
       </PageHeader>
       {info && (
-        <p className="lead">
-          <span className="pinyin">{info.pinyin.join(', ')}</span> · {info.definition}
-        </p>
+        <div className="stack tight">
+          <p className="lead">
+            <span className="pinyin">{info.pinyin.join(', ')}</span> · {info.definition}
+          </p>
+          <PracticeVoices
+            text={char}
+            language={settings.track === 'cantonese' ? 'cantonese' : 'mandarin'}
+            reading={info.pinyin[0]}
+            collapsed
+          />
+        </div>
       )}
 
       <div className="write-layout">

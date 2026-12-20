@@ -81,6 +81,11 @@ export function SoundGuide({
         ),
         t('Begin high and drop quickly in one motion.', '从高处快速下降。', '從高處快速下降。'),
       ];
+  const nasalEnding = t(
+    'End n with your tongue tip behind the upper teeth. For ng raise the back of your tongue instead.',
+    'n 收尾时舌尖抵上齿后面，ng 收尾时抬起舌根。',
+    'n 收尾時舌尖抵上齒後面，ng 收尾時抬起舌根。',
+  );
   const pairs = [
     t(
       'Hold a hand by your lips. Feel a puff for p, very little for b.',
@@ -107,10 +112,33 @@ export function SoundGuide({
       'ü 保持 i 的舌位并圆唇。u 圆唇，舌头后缩。',
       'ü 保持 i 的舌位並圓唇。u 圓唇，舌頭後縮。',
     ),
+    nasalEnding,
     t(
-      'End n with your tongue tip behind the upper teeth. For ng raise the back of your tongue instead.',
-      'n 收尾时舌尖抵上齿后面，ng 收尾时抬起舌根。',
-      'n 收尾時舌尖抵上齒後面，ng 收尾時抬起舌根。',
+      'Keep the tongue tip farther back for zh and forward for z. Both use little air.',
+      'zh 舌尖靠后，z 舌尖靠前；两者都不送气。',
+      'zh 舌尖靠後，z 舌尖靠前；兩者都不送氣。',
+    ),
+    t(
+      'Release a puff of air in both sounds. Move the tongue tip back for ch and forward for c.',
+      '两者都送气。ch 舌尖靠后，c 舌尖靠前。',
+      '兩者都送氣。ch 舌尖靠後，c 舌尖靠前。',
+    ),
+    nasalEnding,
+    nasalEnding,
+    t(
+      'Put your tongue tip just behind your upper teeth. Release a stronger puff of air for t than for d.',
+      '舌尖抵上齿后方。t 比 d 送气强。',
+      '舌尖抵上齒後方。t 比 d 送氣強。',
+    ),
+    t(
+      'Use the back of your tongue for both sounds. Let more air out for k than for g.',
+      '两个音都用舌根。k 比 g 送气强。',
+      '兩個音都用舌根。k 比 g 送氣強。',
+    ),
+    t(
+      'Start with your tongue tip in the same place. For n let air through your nose. For l let it pass around the sides of your tongue.',
+      '舌尖位置相同。发 n 时气流走鼻腔，发 l 时气流从舌头两侧通过。',
+      '舌尖位置相同。發 n 時氣流走鼻腔，發 l 時氣流從舌頭兩側通過。',
     ),
   ];
   const groups = [

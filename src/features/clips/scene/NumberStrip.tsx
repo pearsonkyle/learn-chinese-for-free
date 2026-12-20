@@ -1,6 +1,7 @@
 import { useState, type JSX } from 'react';
 import { useLocale } from '../../../i18n/context';
 import { SpeakerGlyph } from '../../../design/SpeakerGlyph';
+import { PracticeVoices } from '../../words/PracticeVoices';
 import { useVoice } from '../../words/voiceContext';
 import { actorTake } from './WordReplay';
 
@@ -81,6 +82,12 @@ export function NumberStrip({
           <span key={d} className={i < selected ? 'filled' : ''} />
         ))}
       </div>
+      <PracticeVoices
+        text={digits[selected] ?? ''}
+        reading={numbered[selected]}
+        beforePlay={onListen}
+        collapsed
+      />
       <p className="small">
         {locale === 'en'
           ? 'Count with 二 (èr). Before a measure word, use 两 (liǎng), as in 两条鱼, two fish.'

@@ -109,6 +109,18 @@ describe('the tone trainer', () => {
     expect(screen.getByText('绿')).toBeInTheDocument();
     expect(screen.getByText(/rounded lips/)).toBeInTheDocument();
     expect(screen.getByText(/chart checks pitch only/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'cā' }));
+    expect(screen.getByText('擦')).toBeInTheDocument();
+    expect(screen.getByText(/a puff of air in both sounds/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'zhēng' }));
+    expect(screen.getByText('蒸')).toBeInTheDocument();
+    expect(screen.getByText(/raise the back of your tongue/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'tī' }));
+    expect(screen.getByText('梯')).toBeInTheDocument();
+    expect(screen.getByText(/stronger puff of air for t/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'nǎo' }));
+    expect(screen.getByText('脑')).toBeInTheDocument();
+    expect(screen.getByText(/air through your nose/)).toBeInTheDocument();
   });
   it('draws the pitch and says when every tone is right', async () => {
     useSettings.getState().update({ voiceRange: MALE });

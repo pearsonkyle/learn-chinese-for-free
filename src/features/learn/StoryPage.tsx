@@ -18,6 +18,7 @@ import { waveLine, type WaveLine } from '../talk/waveLine';
 import { speechChars } from '../../engines/align/align';
 import { speakerId, deliveryFor } from '../clips/cast';
 import { useVoice } from '../words/voiceContext';
+import { PracticeVoices } from '../words/PracticeVoices';
 import { COURSE } from './courseData';
 import { useLearnMessages } from './messages';
 import { useLocale } from '../../i18n/context';
@@ -57,7 +58,6 @@ function StoryRun({ story }: { story: Story }): JSX.Element {
   const startedAt = useRef(clock.now());
   const actor = story.character;
   const [wave, setWave] = useState<WaveLine | null>(null);
-  const canSpeak = !!actor || voice.canSpeak(lesson.voice);
   const source = `story:${story.id}`;
   const activity = useActivity('story', story.id);
 
@@ -73,6 +73,7 @@ function StoryRun({ story }: { story: Story }): JSX.Element {
     () => (alternate ? story.lines.map((l) => ({ ...l, zh: l.alternate })) : story.lines),
     [story, alternate],
   );
+  const canSpeak = !!actor || lines.every((line) => voice.canSpeak(lesson.voice, line.zh));
   const narrate = (index: number, done?: () => void) => {
     const line = lines[index];
     if (!line) return;
@@ -87,7 +88,7 @@ function StoryRun({ story }: { story: Story }): JSX.Element {
         '.mp3'
       : undefined;
     speak(
-      text,
+      line.zh,
       lesson.voice,
       speed,
       () => {
@@ -289,7 +290,7 @@ function StoryRun({ story }: { story: Story }): JSX.Element {
               className="btn speak-btn"
               type="button"
               aria-label={t.playLine(i + 1)}
-              disabled={!actor && !voice.canSpeak(lesson.voice, lesson.display(line.zh))}
+              disabled={!actor && !voice.canSpeak(lesson.voice, line.zh)}
               onClick={() => {
                 interrupt();
                 setCurrent(i);
@@ -298,7 +299,7 @@ function StoryRun({ story }: { story: Story }): JSX.Element {
             >
               <SpeakerGlyph />
             </button>
-            <span className="stack tight">
+            <div className="stack tight">
               <ChineseLine
                 onOpenWord={interrupt}
                 readingsVisible={readings}
@@ -308,7 +309,16 @@ function StoryRun({ story }: { story: Story }): JSX.Element {
                 translation={line.en}
               />
               {translations && <span className="muted">{line.en}</span>}
-            </span>
+              <PracticeVoices
+                text={line.zh}
+                language={lesson.voice}
+                beforePlay={() => {
+                  interrupt();
+                  setCurrent(i);
+                }}
+                collapsed
+              />
+            </div>
           </li>
         ))}
       </ol>

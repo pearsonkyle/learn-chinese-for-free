@@ -1,17 +1,20 @@
 import { readSyllable } from '../../engines/romanise/pinyin';
 import readings from './drillReadings.json';
+import speakers from './practiceSpeakers.json';
 
-export const practiceSpeakers = [6, 13, 10, 58] as const;
+export const practiceSpeakers = speakers;
 const drillReadings = new Map(Object.entries(readings));
+const speakerIds = new Set(practiceSpeakers.map(({ id }) => id));
 
 /** Only use a bundled example for the exact dictionary reading. */
 export function practiceRecording(
   text: string,
   reading?: string,
-  speaker: number = practiceSpeakers[0],
+  speaker = practiceSpeakers[0]?.id,
 ): string | undefined {
-  const expected = drillReadings.get(text);
-  if (!expected) return;
+  const sample = text.trim();
+  const expected = drillReadings.get(sample);
+  if (!expected || speaker === undefined || !speakerIds.has(speaker)) return;
   if (reading?.trim()) {
     const key = reading
       .normalize('NFC')
@@ -25,7 +28,7 @@ export function practiceRecording(
       .join(' ');
     if (key !== expected) return;
   }
-  const name = Array.from(text, (char) => char.charCodeAt(0).toString(16)).join('-');
+  const name = Array.from(sample, (char) => (char.codePointAt(0) ?? 0).toString(16)).join('-');
   return `${import.meta.env.BASE_URL}pronunciation/${name}-${String(speaker)}.mp3`;
 }
 
@@ -34,5 +37,7 @@ export function canCompare(
   reading: string | undefined,
   castReady: boolean | undefined,
 ): boolean {
-  return drillReadings.has(text) ? !!practiceRecording(text, reading) : !!castReady;
+  const sample = text.trim();
+  if (!sample) return false;
+  return drillReadings.has(sample) ? !!practiceRecording(sample, reading) : !!castReady;
 }

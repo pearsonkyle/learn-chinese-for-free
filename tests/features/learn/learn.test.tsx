@@ -290,7 +290,12 @@ describe('lessons', () => {
       await screen.findByRole('heading', { level: 1, name: /At work|Work/ }),
     ).toBeInTheDocument();
     const table = screen.getByRole('table', { name: 'Words' });
-    expect(within(table).getByRole('rowheader', { name: '工作' })).toBeInTheDocument();
+    const work = within(table).getByRole('row', { name: /^工作/ });
+    expect(within(work).getByRole('rowheader', { name: '工作' })).toBeInTheDocument();
+    await user.click(within(work).getByText('Compare Mandarin voices', { selector: 'summary' }));
+    const comparison = within(work).getByRole('group', { name: 'Compare Mandarin voices' });
+    expect(within(comparison).getByRole('button', { name: 'Female 3' })).toBeEnabled();
+    expect(within(comparison).getByRole('button', { name: 'Male 3' })).toBeEnabled();
     expect(screen.getByText('Grammar')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Start the practice' }));
     expect(screen.getByRole('progressbar')).toBeInTheDocument();

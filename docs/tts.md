@@ -145,12 +145,19 @@ before any public or commercial release.
 
 ## Mandarin practice voices
 
-The Pinyin and tone drills use four AISHELL-3 speaker IDs (6, 13, 10, 58).
-The app caches the MP3s with its service worker. Lesson cards, exercises,
-review answers and word details reuse a file only for a matching reading.
+The Pinyin and tone drills use six AISHELL-3 speakers, three female and three
+male. The app caches the MP3s with its service worker. Lesson cards, story lines,
+exercises, shadowing, review answers, writing practice, the counting drill and word details
+reuse a file only for a matching reading when one is shown.
+**Slow playback** keeps the speaker's pitch while playing their example at 0.75×.
 The optional Mandarin cast provides live synthesis for other text.
 The examples are synthetic. Tone changes apply to the spoken form while
 the lookup key retains the dictionary reading.
+The generator converts the lesson's pinyin directly to the model's sound
+tokens, so words with multiple readings use the reading taught in context,
+such as **shuì jiào** for 睡觉 and **yín háng** for 银行. Open **Compare Mandarin
+voices** below a supported story line to listen to the same phrase in different
+voices. Story narration keeps its character voice.
 
 To rebuild from the repository root, use Python 3.10+, NumPy, sherpa-onnx,
 praat-parselmouth and ffmpeg with an extracted vits-icefall-zh-aishell3 model.

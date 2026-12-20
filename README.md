@@ -95,12 +95,20 @@ The [MCP v1 evaluation](eval/mcp-v1/) checks which tool and arguments a model pr
 
 ## Practise a sound
 
-Open **Explore → Pinyin sounds**. Pick a pair such as **lù / lǜ**.
-Use **Compare Mandarin voices** to listen to two female and two male examples.
-All 49 Mandarin drill words include four synthesized examples that work offline
-after the app finishes caching. For other words and shadowing lines, install
-the AISHELL-3 voice pack to compare speakers. Read the mouth-position tip,
-then choose **Say it**.
+Open **Explore → Pinyin sounds**. Pick a pair such as **lù / lǜ**, **zhā / zā**
+or **zhēn / zhēng**.
+Use **Compare Mandarin voices** to listen to three female and three male examples.
+Turn on **Slow playback** to hear the same speaker at 0.75× with their pitch preserved.
+All Mandarin drill words, the numbers from zero to ten, and selected beginner
+words, story lines and grammar examples include six synthesized voices. They work
+offline after the app finishes caching. Look for **Compare Mandarin voices**
+under a lesson example, story line, writing exercise or counting drill.
+In Classic lessons and story vocabulary tables, open it below the word's meaning. In
+**Pinyin sounds**, compare pairs such as d/t, g/k and n/l across speakers.
+In **Shadowing**, listen to the bundled beginner lines at either speed before
+recording yourself. Install
+the AISHELL-3 voice pack to compare speakers on more vocabulary and sentences.
+In the drills, read the mouth-position tip, then choose **Say it**.
 Replay your recording and compare your pitch with the dashed target. The
 score measures tone shape only. **Spectrogram** shows the energy in each
 frequency band over time. Move the slider to inspect your pitch in Hz.
@@ -119,6 +127,9 @@ and Cantonese, show Pinyin or Jyutping, and turn English translations on or off.
 The reader remembers both display choices. Tap a speaker to hear one line, or
 choose **Read aloud** to listen at the selected speed. Vocabulary and questions
 follow the original course language. [See the larger desktop readings](docs/images/story-work.png).
+
+Open **Compare Mandarin voices** below any line in the HSK 1 greeting, family,
+work and Saturday stories to hear it in six voices, including offline.
 
 For a character’s backstory, open **Learn → Character stories → All 33** and
 search by name or title in English or Chinese. Start with
@@ -303,8 +314,8 @@ Reduced motion keeps the scene still. All scenes use the retro anime renderer.
 
 ## Listen, write and check
 
-Look up **咖啡** and compare the four voices after the Mandarin voices
-are saved. **Save word** puts the word in My Words, where you can schedule review.
+Look up **咖啡** to hear all six bundled voices. **Save word** puts the word in
+My Words, where you can schedule review.
 Synthetic voices can flatten individual tones or choose a different reading for
 a character in isolation. Cantonese uses one speaker with a simulated lower
 option. Words outside the bundled drills use this fallback while the Mandarin cast downloads.
