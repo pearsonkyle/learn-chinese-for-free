@@ -100,6 +100,28 @@ describe('app guide', () => {
     expect(guideFor('how do I use the microphone')[0]?.page).toBe('translate');
     expect(guideFor(undefined)).toHaveLength(GUIDE.length);
   });
+
+  it.each([
+    ['ai', 'ai'],
+    ['me', 'me'],
+    ['AI setup', 'ai'],
+    ['我要换手机，怎样导出学习进度？', 'backup'],
+    ['我想換手機，要在哪裡備份進度？', 'backup'],
+    ['在哪里看声调曲线？', 'tones'],
+    ['到哪裡看我錄音的音高曲線？', 'tones'],
+    ['怎么把我的视频做成带双语字幕的短片？', 'clips'],
+    ['可以在哪裡貼上文章，然後點詞查義？', 'reader'],
+    ['喺邊度可以貼段文字，再撳字查詞？', 'reader'],
+    ['我換咗新電話，點樣搬學習進度？', 'backup'],
+    ['點知冇網絡嗰陣邊啲功能用得？', 'offline'],
+    ['Offline 詞語配對要去哪裡？', 'interactive'],
+    ['怎麼連接本機模型？', 'ai'],
+    ['怎么跟读并对比录音？', 'speak'],
+  ])('finds a short guide result for %s', (topic, page) => {
+    const entries = guideFor(topic);
+    expect(entries[0]?.page).toBe(page);
+    expect(entries.length).toBeLessThanOrEqual(4);
+  });
 });
 
 describe('practice and guide tools', () => {
@@ -123,6 +145,15 @@ describe('practice and guide tools', () => {
   it('answers questions about the app from the guide', async () => {
     const outcome = await runTool('app_guide', '{"topic":"stroke order"}', ctx);
     expect(outcome.summary).toMatch(/the write page/);
+  });
+
+  it('returns the relevant page and instructions for a Chinese topic', async () => {
+    const outcome = await runTool('app_guide', '{"topic":"怎样备份进度？"}', ctx);
+    expect(outcome).toMatchObject({
+      ok: true,
+      result: { pages: [{ page: 'backup', how: expect.stringContaining('Export a backup file') }] },
+    });
+    expect(outcome.action).toBeUndefined();
   });
 
   it('passes a playground page through only as an action', async () => {

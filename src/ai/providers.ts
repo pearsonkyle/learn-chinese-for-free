@@ -1,4 +1,5 @@
 import { browserModel, MAX_BROWSER_CONTEXT } from './browser/catalog';
+import type { PromptProgressObserver } from './browser/provider';
 import type { BrowserEngine } from './browser/runtime';
 import { listModels, normaliseBaseUrl, ServerProvider } from './client';
 import type { AiConfig } from './config';
@@ -38,6 +39,7 @@ export async function providerFor(
   config: AiConfig,
   apiKey: string,
   engine: () => Promise<BrowserEngine> = browserEngine,
+  onPromptProgress?: PromptProgressObserver,
 ): Promise<ChatProvider> {
   if (config.provider === 'server') {
     const baseUrl = normaliseBaseUrl(config.baseUrl);
@@ -68,6 +70,7 @@ export async function providerFor(
       context: Math.min(config.context, MAX_BROWSER_CONTEXT),
       thinking: config.thinking,
       engine: await engine(),
+      onPromptProgress,
     });
   }
   throw new AiError('no-model', 'Turn on a model in Settings → AI.');

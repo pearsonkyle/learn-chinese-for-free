@@ -9,7 +9,7 @@ import { runTurn } from '../../src/ai/conversation';
 import { systemPrompt, stateCard, withState } from '../../src/ai/prompt';
 import { toolDefinitions } from '../../src/ai/toolspec';
 import type { ToolContext } from '../../src/ai/tools';
-import type { ChatMessage, ChatProvider } from '../../src/ai/types';
+import type { ChatMessage, ChatProvider, ChatResult } from '../../src/ai/types';
 import { dictionaryRequest } from '../../src/features/assistant/dictionaryRequest';
 
 const url = process.env['MO_THREAD_URL'];
@@ -93,6 +93,7 @@ it.skipIf(!url)(
           const content =
             place === 'app' && !lookup ? withState(q, await stateCard(ctx, '/learn')) : q;
           const calls: string[] = [];
+          const responses: Pick<ChatResult, 'content' | 'finish' | 'toolCalls' | 'usage'>[] = [];
           const effects: string[] = [];
           let requests = 0,
             completion = 0,
@@ -105,6 +106,8 @@ it.skipIf(!url)(
               calls.push(...r.toolCalls.map((c) => c.name));
               completion += r.usage?.completion ?? 0;
               prompt += r.usage?.prompt ?? 0;
+              const { content, finish, toolCalls, usage } = r;
+              responses.push({ content, finish, toolCalls, usage });
               return r;
             },
           };
@@ -154,6 +157,7 @@ it.skipIf(!url)(
             state,
             answer,
             calls,
+            responses,
             requests,
             completion,
             prompt,

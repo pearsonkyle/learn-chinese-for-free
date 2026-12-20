@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
+import { webGpuStatus } from '../../src/ai/browser/adapter';
 import {
   BROWSER_MODELS,
   type BrowserModel,
@@ -100,6 +101,29 @@ function servedFiles(model: BrowserModel, bytes: Uint8Array[]): Map<string, Uint
 afterEach(() => {
   localStorage.clear();
   setModelStore(null);
+});
+
+describe('WebGPU availability', () => {
+  const device = (
+    requestAdapter: NonNullable<Parameters<typeof webGpuStatus>[0]['gpu']>['requestAdapter'],
+  ) => ({ gpu: { requestAdapter } });
+
+  it('requires an actual adapter even when the API is exposed', async () => {
+    await expect(webGpuStatus({})).resolves.toBe('unavailable');
+    await expect(webGpuStatus(device(() => Promise.resolve(null)))).resolves.toBe('unavailable');
+    await expect(webGpuStatus(device(() => Promise.reject(new Error('blocked'))))).resolves.toBe(
+      'unavailable',
+    );
+  });
+
+  it('distinguishes fallback adapters from the default adapter', async () => {
+    await expect(
+      webGpuStatus(device(() => Promise.resolve({ info: { isFallbackAdapter: true } }))),
+    ).resolves.toBe('fallback');
+    await expect(
+      webGpuStatus(device(() => Promise.resolve({ info: { isFallbackAdapter: false } }))),
+    ).resolves.toBe('available');
+  });
 });
 
 describe('sha256', () => {
@@ -366,6 +390,56 @@ describe('BrowserProvider', () => {
       chat_template_kwargs: { enable_thinking: false },
       messages: [{ role: 'user', content: 'what next?' }],
     });
+    expect(engine.params[0]).not.toHaveProperty('return_progress');
+  });
+
+  it('reports prompt progress in steps and clears it when the reply starts', async () => {
+    const ticks: (number | string | null)[] = [];
+    const engine = fakeEngine([
+      { prompt_progress: { processed: 0, total: 100 }, choices: [] },
+      { prompt_progress: { processed: 26, total: 100 }, choices: [] },
+      { prompt_progress: { processed: 28, total: 100 }, choices: [] },
+      { prompt_progress: { processed: 9, total: 100 }, choices: [] },
+      { prompt_progress: { processed: 101, total: 100 }, choices: [] },
+      { prompt_progress: { processed: 66, total: 100 }, choices: [] },
+      { choices: [{ delta: { content: '你好' }, finish_reason: 'stop' }] },
+      { prompt_progress: { processed: 99, total: 100 }, choices: [] },
+    ]);
+    const provider = new BrowserProvider({
+      model: tinyModel(['weights']).model,
+      context: 32768,
+      thinking: false,
+      engine,
+      onPromptProgress: (percent) => ticks.push(percent),
+    });
+    const reply = await provider.chat({
+      messages: [{ role: 'user', content: 'Hello' }],
+      onText: (text) => ticks.push(text),
+    });
+    expect(engine.params[0]).toMatchObject({ return_progress: true });
+    expect(ticks).toEqual([0, 20, 60, null, '你好']);
+    expect(reply).toMatchObject({ content: '你好', finish: 'stop' });
+  });
+
+  it('clears prompt progress when the browser stops before answering', async () => {
+    const ticks: (number | null)[] = [];
+    const engine = fakeEngine([]);
+    const controller = new AbortController();
+    engine.stream = () => {
+      controller.abort();
+      return Promise.reject(new Error('Stopped reading the prompt'));
+    };
+    const provider = new BrowserProvider({
+      model: tinyModel(['weights']).model,
+      context: 32768,
+      thinking: false,
+      engine,
+      onPromptProgress: (percent) => ticks.push(percent),
+    });
+    await expect(provider.chat({ messages: [], signal: controller.signal })).rejects.toMatchObject({
+      kind: 'aborted',
+    });
+    expect(ticks).toEqual([0, null]);
   });
 
   it('explains a model that will not load', async () => {

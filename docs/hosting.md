@@ -36,7 +36,7 @@ When `baobao.talk` is ready, verify domain ownership in GitHub and follow [GitHu
 
 ## What to verify
 
-The release check waits for the deployed revision, opens a story directly in a phone-sized Chrome viewport, checks microphone capture with a fake input and granted permission, reports GPU adapter availability, checks worker scope and caches, and opens Learn offline at desktop width. Run it manually with `node scripts/verify-host.mjs https://pearsonkyle.github.io/learn-chinese-for-free/` or the direct Space URL. Build checks use local Chrome with real speech and translation packs. Neither check proves a particular device can load an optional multi-gigabyte assistant.
+The release check waits for the deployed revision, opens a story directly in a phone-sized Chrome viewport, checks microphone capture with a fake input and granted permission, reports GPU adapter availability, checks worker scope and caches, and opens Learn and the isolated AI tab offline at desktop width. Run it manually with `node scripts/verify-host.mjs https://pearsonkyle.github.io/learn-chinese-for-free/` or the direct Space URL. Build checks use local Chrome with real speech and translation packs. Neither check proves a particular device can load an optional multi-gigabyte assistant.
 
 - Test physical Android and iOS devices and desktop browsers. Try both allowing and denying microphone access. Check live speech, typed translation, playback, Mo chat and an anime lesson in airplane mode after downloads finish. A browser or embedding page can limit microphone access, GPU access, workers or storage. Try the standalone HTTPS site if the embedded version is restricted.
 - Sites on different origins have separate permissions, downloads and progress. Export progress before switching hosts, import it on the new site and download offline packs again. Private browsing or storage pressure can remove cached files.
@@ -50,7 +50,7 @@ The regular app works without cross-origin isolation. Neither deployment relies 
 On devices reporting four or more logical cores, **Settings → AI → In this browser**
 offers **Open faster AI in a new tab** once the service worker controls the page.
 The Workbox worker imports `ai-threads.js` before registering its default routes.
-Only the exact navigation to `me/ai?threads=1` receives the cached shell with
+Navigating to `me/ai?threads=1` or its directory form `me/ai/?threads=1` receives the cached shell with
 `Cross-Origin-Opener-Policy: same-origin` and
 `Cross-Origin-Embedder-Policy: require-corp`. This lets wllama use shared memory
 where the browser supports it. Model files stay in the same origin's storage.

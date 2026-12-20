@@ -361,6 +361,46 @@ it('keeps a translation isolated and restores the exchange for the next turn', a
   expect(deps.navigate).not.toHaveBeenCalled();
 });
 
+it('translates the original passage when changing languages in the helper', async () => {
+  const deps = { navigate: vi.fn(), currentPath: () => '/talk', locale: 'zh-Hant' as const };
+  const passage = '小敏今天没有给月季浇水。';
+  script.steps = [
+    { content: '小敏今日冇淋啲月季。' },
+    { content: 'Xiaomin did not water the roses today.' },
+  ];
+  await useAssistant.getState().send(`請翻譯做廣東話：${passage}`, deps);
+  await useAssistant.getState().send('請把目標語言改成英文。', deps);
+  expect(script.requests).toHaveLength(2);
+  for (const request of script.requests) {
+    expect(request.tools).toEqual([]);
+    expect(request.temperature).toBe(0);
+    expect(request.messages).toHaveLength(2);
+    expect(request.messages[1]).toEqual({ role: 'user', content: passage });
+  }
+  expect(script.requests[0]?.messages[0]?.content).toContain('Cantonese in Traditional Chinese');
+  expect(script.requests[1]?.messages[0]?.content).toContain('into English');
+  expect(deps.navigate).not.toHaveBeenCalled();
+});
+
+it('keeps a translation topic in the interactive lesson tool when the learner selects it', async () => {
+  useAi.getState().update({ playground: true });
+  const deps = { navigate: vi.fn(), currentPath: () => '/interactive', locale: 'en' as const };
+  const topic = 'Translate into Cantonese: Where are you?';
+  script.steps = [
+    {
+      toolCalls: [
+        call('make_playground', { title: 'Cantonese practice', html: '<button>Try it</button>' }),
+      ],
+      finish: 'tool_calls',
+    },
+    { content: 'Try the practice page.' },
+  ];
+  await useAssistant.getState().send(topic, deps, [], 'game');
+  expect(script.requests[0]?.tools?.map((tool) => tool.name)).toEqual(['make_playground']);
+  expect(script.requests[0]?.messages.at(-1)).toEqual({ role: 'user', content: topic });
+  expect(deps.navigate).not.toHaveBeenCalled();
+});
+
 it.each([
   [true, '我想喝茶。' + '用 成语 表达 我的 意愿 '.repeat(6)],
   [false, '我想喝茶。' + '用 成语 表达 我的 意愿 '.repeat(6)],

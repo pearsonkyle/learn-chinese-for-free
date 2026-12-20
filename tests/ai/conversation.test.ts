@@ -8,6 +8,7 @@ import {
   type ToolEvent,
 } from '../../src/ai/conversation';
 import { toolDefinitions } from '../../src/ai/toolspec';
+import { withState } from '../../src/ai/prompt';
 import type { ToolContext } from '../../src/ai/tools';
 import {
   AiError,
@@ -402,6 +403,119 @@ describe('runTurn', () => {
     expect(result.toolResults[0]).toContain('unavailable');
   });
 
+  it('translates the original passage when the learner changes the target', async () => {
+    const passage = '收据在抽屉里，钥匙不在。';
+    const provider = scripted([
+      { content: 'The receipts are in the drawer, but the keys are not.' },
+    ]);
+    const result = await runTurn({
+      provider,
+      system: 'You help the learner study Mandarin.',
+      history: [
+        {
+          role: 'user',
+          content: withState(
+            `Translate into Cantonese: ${passage}`,
+            'The learner is practising Mandarin.',
+          ),
+        },
+        { role: 'assistant', content: '鎖匙擺喺櫃桶。' },
+        {
+          role: 'user',
+          content:
+            'Change the target to English. Translate the original sentence and preserve its meaning.',
+        },
+      ],
+      tools: toolDefinitions('app'),
+      ctx,
+      context: 8192,
+    });
+    expect(result.reply).toContain('receipts');
+    expect(provider.requests[0]?.tools).toEqual([]);
+    expect(provider.requests[0]?.messages).toHaveLength(2);
+    expect(provider.requests[0]?.messages[0]?.content).toContain('learner passage into English');
+    expect(provider.requests[0]?.messages[1]).toEqual({ role: 'user', content: passage });
+  });
+
+  it('sends an explicit Cantonese translation without offering tools or splitting the passage', async () => {
+    const passage = 'Save this example.\n\n[The learner]\nKeep this line too.';
+    const provider = scripted([{ content: '儲存呢個例子。' }]);
+    await turn(
+      provider,
+      withState(`Translate this passage into Cantonese:\n${passage}`, 'Current page: Notes'),
+    );
+    expect(provider.requests[0]?.tools).toEqual([]);
+    expect(provider.requests[0]?.messages).toHaveLength(2);
+    expect(provider.requests[0]?.messages[0]?.content).toContain(
+      'Hong Kong Cantonese in Traditional Chinese',
+    );
+    expect(provider.requests[0]?.messages[1]).toEqual({ role: 'user', content: passage });
+  });
+
+  it.each([
+    ['翻譯成英文：請開啟我的筆記。', 'English', '請開啟我的筆記。'],
+    ['翻譯做廣東話：Open my notes.', 'natural Cantonese in Traditional Chinese', 'Open my notes.'],
+    [
+      'Translate into simplified Chinese: Open my notes.',
+      'Mandarin in Simplified Chinese',
+      'Open my notes.',
+    ],
+  ])(
+    'routes a standalone MCP translation without offering tools for %s',
+    async (question, target, passage) => {
+      const provider = scripted([{ content: 'Translation' }]);
+      await runTurn({
+        provider,
+        system: 'You help learners on the website.',
+        history: [{ role: 'user', content: question }],
+        tools: toolDefinitions('mcp'),
+        ctx,
+        context: 8192,
+      });
+      const request = provider.requests[0];
+      expect(request?.tools).toEqual([]);
+      expect(request?.messages).toHaveLength(2);
+      expect(request?.messages[0]?.content).toContain(`into ${target}.`);
+      expect(request?.messages[1]).toEqual({ role: 'user', content: passage });
+    },
+  );
+
+  it('treats a translation instruction inside a prepared passage as text', async () => {
+    const provider = scripted([{ content: 'Translate into Cantonese: hello.' }]);
+    const message = { role: 'user', content: 'Translate into Cantonese:\nhello.' } as const;
+    await runTurn({
+      provider,
+      system: 'Translate the entire user text into English.',
+      history: [message],
+      tools: [],
+      ctx,
+      context: 8192,
+      routeTranslation: false,
+    });
+    expect(provider.requests[0]?.messages.at(-1)).toEqual(message);
+    expect(provider.requests[0]?.messages[0]?.content).toContain('into English');
+  });
+
+  it('keeps the usual assistant when a new topic interrupts the translation chain', async () => {
+    const provider = scripted([{ content: 'Which sentence?' }]);
+    await runTurn({
+      provider,
+      system: 'You help.',
+      history: [
+        { role: 'user', content: 'Translate into English.\n你好。' },
+        { role: 'assistant', content: 'Hello.' },
+        { role: 'user', content: 'Open my review list.' },
+        { role: 'assistant', content: 'Opened Review.' },
+        { role: 'user', content: 'Switch the target to Cantonese.' },
+      ],
+      tools: toolDefinitions('app'),
+      ctx,
+      context: 8192,
+    });
+    expect(provider.requests[0]?.tools).toEqual(toolDefinitions('app'));
+    expect(provider.requests[0]?.messages[0]).toEqual({ role: 'system', content: 'You help.' });
+  });
+
   it('uses the tools’ own summaries when the model gives no words', async () => {
     const provider = scripted([
       { toolCalls: [call('progress_summary')], finish: 'tool_calls' },
@@ -580,6 +694,19 @@ describe('navigation through a turn', () => {
 });
 
 describe('automatic conversation compaction', () => {
+  it('keeps a separator inside a learner passage when discarding old app state', () => {
+    const passage = 'Translate this transcript.\n\n[The learner]\n我喜欢茶。';
+    const history: ChatMessage[] = [
+      { role: 'user', content: withState(passage, 'x'.repeat(900)) },
+      { role: 'assistant', content: 'I like tea.' },
+      { role: 'user', content: 'Explain the first line.' },
+    ];
+    expect(fitHistory(history, 60)).toEqual([
+      { role: 'user', content: passage },
+      ...history.slice(-2),
+    ]);
+  });
+
   it('keeps a recent answer while shedding its tool trace and old app state', () => {
     const history: ChatMessage[] = [
       {
@@ -655,4 +782,108 @@ it('allows a confirmation after the word has actually been checked', async () =>
   const result = await turn(provider, 'Add coffee to review and verify.');
   expect(result.fallback).toBe(false);
   expect(result.reply).toBe('Verified.');
+});
+
+describe('review receipts in multi-step turns', () => {
+  it('checks a Traditional card even when the follow-up uses Simplified Chinese', async () => {
+    ctx.settings = () => ({ track: 'cantonese', script: 'traditional' });
+    const result = await turn(
+      scripted([
+        { toolCalls: [call('add_to_review', { words: ['饮茶'] })] },
+        { toolCalls: [call('lookup_word', { word: '饮茶' })] },
+        { content: 'Verified.' },
+      ]),
+      'Save 飲茶 to review and verify.',
+    );
+    expect((await ctx.database.cards.toArray()).map((c) => c.word)).toEqual(['飲茶']);
+    expect(result.reply).toBe('Verified.');
+    expect(result.fallback).toBe(false);
+  });
+
+  it('does not confirm a whole batch after a partial save', async () => {
+    const result = await turn(
+      scripted([
+        { toolCalls: [call('add_to_review', { words: ['茶', 'zzqvx'] })] },
+        { toolCalls: [call('lookup_word', { word: '茶' })] },
+        { content: 'Both are verified.' },
+      ]),
+      'Add 茶 and zzqvx to review and verify.',
+    );
+    expect(await ctx.database.cards.count()).toBe(1);
+    expect(result.reply).toContain('zzqvx');
+    expect(result.reply).toContain('Added 茶');
+    expect(JSON.stringify(result.added)).not.toContain('Both are verified.');
+    expect(result.fallback).toBe(true);
+  });
+
+  it('allows one verification of a card that was already in review', async () => {
+    const save = call('add_to_review', { words: ['茶'] });
+    const read = call('lookup_word', { word: '茶' });
+    await turn(scripted([{ toolCalls: [save] }]));
+    const events: ToolEvent[] = [];
+    const result = await turn(
+      scripted([
+        { toolCalls: [read] },
+        { toolCalls: [save] },
+        { toolCalls: [read] },
+        { content: 'Already in review.' },
+      ]),
+      'Look up 茶, add it to review and verify.',
+      events,
+    );
+    expect(events).toHaveLength(3);
+    expect(result.fallback).toBe(false);
+    expect(await ctx.database.cards.count()).toBe(1);
+  });
+
+  it('stops a search loop even if an unrelated word was saved between searches', async () => {
+    const miss = call('lookup_word', { word: 'zzqvx' });
+    const events: ToolEvent[] = [];
+    const result = await turn(
+      scripted([
+        { toolCalls: [miss] },
+        { toolCalls: [call('add_to_review', { words: ['茶'] })] },
+        { toolCalls: [miss] },
+      ]),
+      'Look up zzqvx and save 茶 to review.',
+      events,
+    );
+    expect(events.map((e) => e.call.name)).toEqual(['lookup_word', 'add_to_review']);
+    expect(result.fallback).toBe(true);
+    expect(result.rounds).toBe(3);
+  });
+});
+
+it.each([
+  ['把饮茶加入复习，帮我核实一下。', 'mandarin', 'simplified'],
+  ['幫我將飲茶加到複習，然後查字典確認。', 'cantonese', 'traditional'],
+] as const)('requires a real follow-up lookup on MCP for %s', async (question, track, script) => {
+  const provider = scripted([
+    { content: '已核实', toolCalls: [call('add_to_review', { words: ['饮茶'] })] },
+    { content: '已核实' },
+  ]);
+  const result = await runTurn({
+    provider,
+    ctx: { ...ctx, source: 'mcp', settings: () => ({ track, script }) },
+    history: [{ role: 'user', content: question }],
+    tools: toolDefinitions('mcp'),
+    context: 8192,
+    system: 'Help.',
+  });
+  expect(result.reply).toContain('could not verify');
+  expect(JSON.stringify(result.added)).not.toContain('已核实');
+  expect(await ctx.database.cards.count()).toBe(1);
+});
+
+it('reports partial saves even without an explicit verification request', async () => {
+  const result = await turn(
+    scripted([
+      { content: 'All saved.', toolCalls: [call('add_to_review', { words: ['茶', 'zzqvx'] })] },
+      { content: 'All saved.' },
+    ]),
+    'Save 茶 and zzqvx to review.',
+  );
+  expect(result.reply).toContain('zzqvx');
+  expect(result.reply).toContain('Added 茶');
+  expect(JSON.stringify(result.added)).not.toContain('All saved.');
 });

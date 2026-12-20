@@ -80,6 +80,18 @@ export function withState(
   return parts.length === 0 ? question : `${parts.join('\n\n')}\n\n[The learner]\n${question}`;
 }
 
+/** Remove the app's prefix while keeping separators that belong to the learner's text. */
+export function learnerText(content: string): string {
+  if (
+    !content.startsWith('[Where the learner is now, from the app]\n') &&
+    !content.startsWith('[Attached by the learner]\n')
+  )
+    return content;
+  const marker = '\n\n[The learner]\n';
+  const boundary = content.indexOf(marker);
+  return boundary < 0 ? content : content.slice(boundary + marker.length);
+}
+
 /** A few lines about where the learner is, from the same tools the model can call. */
 export async function stateCard(ctx: ToolContext, page: string | null): Promise<string> {
   const [next, progress] = await Promise.all([

@@ -10,7 +10,7 @@ export function dictionaryRequest(question: string, tools: readonly ToolDefiniti
   )
     return;
   if (
-    /\b(?:open|show|offline|visit|go|navigate|take me|bring me|switch|page|lesson|exercise|quiz|practice|draw|write|progress|explain|translate|compare|grammar|start|talk)\b|[带帶]我|打[开開]|[进進]入|跳[转轉]|切[换換]|[页頁]|[课課]|[练練][习習]|[测測][验驗]|[进進]度|翻[译譯]|解[释釋]|[语語]法/iu.test(
+    /\b(?:open|show|offline|visit|go|navigate|take me|bring me|switch|page|lesson|exercise|quiz|practice|draw|write|progress|explain|translate|compare|grammar|start|talk|where (?:can|do|should))\b|[带帶]我|打[开開]|[进進]入|跳[转轉]|切[换換]|[页頁]|[课課]|[练練][习習]|[测測][验驗]|[进進]度|翻[译譯]|解[释釋]|[语語]法|(?:在|到|去)哪[里裡裏儿兒]|(?:喺|去)邊度/iu.test(
       question,
     )
   )

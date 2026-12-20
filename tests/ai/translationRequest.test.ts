@@ -1,6 +1,7 @@
 import { practicePrompt, practiceTurns } from '../../src/features/assistant/practicePrompt';
 import { describe, it, expect } from 'vitest';
 import { translationRequest } from '../../src/ai/translationRequest';
+import { translationTurn } from '../../src/ai/translationTurn';
 
 describe('standalone translation', () => {
   it.each([
@@ -12,6 +13,7 @@ describe('standalone translation', () => {
     const result = translationRequest(question);
     expect(result?.system).toContain(target);
     expect(result?.source).toBe(text);
+    expect(Object.keys(result ?? {}).sort()).toEqual(['source', 'system']);
   });
   it.each([
     'Translate it',
@@ -22,6 +24,29 @@ describe('standalone translation', () => {
     'Translate into Spanish: Hello',
   ])('preserves the conversation for %s', (q) => {
     expect(translationRequest(q)).toBeUndefined();
+  });
+});
+
+describe('translation target changes', () => {
+  it.each([
+    ['请把目标语言改成英文。', 'English'],
+    ['唔該將翻譯目標轉做廣東話。', 'colloquial Hong Kong Cantonese in Traditional Chinese'],
+    ['改用繁體中文翻譯原文。', 'Mandarin in Traditional Chinese'],
+  ])('keeps the original passage for %s', (question, target) => {
+    expect(
+      translationTurn([
+        { role: 'user', content: '翻译成英文：渡輪尋晚十一點停航。' },
+        { role: 'assistant', content: 'The ferry stopped running at eleven last night.' },
+        { role: 'user', content: '把目標語言改成簡體中文。' },
+        { role: 'assistant', content: '渡轮昨晚十一点停航。' },
+        { role: 'user', content: question },
+      ]),
+    ).toEqual({ target, passage: '渡輪尋晚十一點停航。' });
+  });
+  it('preserves the normal assistant path when there is no original passage', () => {
+    expect(
+      translationTurn([{ role: 'user', content: '請把目標語言改成廣東話。' }]),
+    ).toBeUndefined();
   });
 });
 

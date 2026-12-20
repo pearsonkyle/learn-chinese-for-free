@@ -60,6 +60,7 @@ export interface AssistantDeps {
 
 interface AssistantStore {
   busy: boolean;
+  promptProgress: number | null;
   /** The reply as it streams in. */
   draft: string;
   items: AssistantItem[];
@@ -103,6 +104,7 @@ function toolContext(deps: AssistantDeps): ToolContext {
 
 export const useAssistant = create<AssistantStore>()((set, get) => ({
   busy: false,
+  promptProgress: null,
   draft: '',
   items: [],
   history: [],
@@ -121,6 +123,7 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
     const asked: ChatMessage = { role: 'user', content: question, ...media };
     set((now) => ({
       busy: true,
+      promptProgress: null,
       draft: '',
       items: [...now.items, { id: nextId(), kind: 'user', text: question, ...media }],
     }));
@@ -209,7 +212,9 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
           return;
         }
       }
-      const provider = await providerFor(config, store.apiKey);
+      const provider = await providerFor(config, store.apiKey, undefined, (promptProgress) => {
+        if (turn === generation && !signal.aborted) set({ promptProgress });
+      });
       const tools =
         translation || practice || choice
           ? []
@@ -231,6 +236,7 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
         systemPrompt({ locale: deps.locale, track, script, place: 'app' });
       const result = await runTurn({
         provider,
+        routeTranslation: !task && !translation,
         system: task
           ? system +
             '\n' +
@@ -342,7 +348,7 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
       }));
     } finally {
       if (turn === generation) {
-        set({ busy: false, draft: '' });
+        set({ busy: false, draft: '', promptProgress: null });
       }
     }
   },
@@ -364,7 +370,7 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
   clear: () => {
     generation += 1;
     controller?.abort();
-    set({ items: [], history: [], draft: '', busy: false });
+    set({ items: [], history: [], draft: '', busy: false, promptProgress: null });
   },
 }));
 

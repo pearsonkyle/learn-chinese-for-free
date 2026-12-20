@@ -87,6 +87,20 @@ try {
   assert(offline.ok() && offline.fromServiceWorker());
   await page.locator('h1').first().waitFor();
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+  const fast = await context.newPage();
+  for (const route of ['me/ai?threads=1', 'me/ai/?threads=1']) {
+    const url = new URL(route, root);
+    const navigation = await fast.goto(url.href, { waitUntil: 'domcontentloaded' });
+    assert(navigation.ok() && navigation.fromServiceWorker(), `Offline AI tab failed at ${url}`);
+    await fast.locator('h1').first().waitFor({ timeout: 15000 });
+    const isolated = await fast.evaluate(
+      () => crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined',
+    );
+    assert(isolated, `Shared memory unavailable at ${url}`);
+  }
+  assert(!(await page.evaluate(() => crossOriginIsolated)));
+  console.log('Both offline AI settings URLs support shared memory');
+  await fast.close();
 } finally {
   await browser.close();
 }

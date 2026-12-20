@@ -1,5 +1,6 @@
 import { Link } from 'react-router';
 import { useEffect, useState, type JSX } from 'react';
+import { webGpuStatus, type WebGpuStatus } from '../../ai/browser/adapter';
 import {
   BROWSER_MODELS,
   type BrowserModel,
@@ -16,7 +17,7 @@ import { formatBytes, storageUse } from '../offline/library';
 
 interface DeviceInfo {
   memoryGb: number | null;
-  webgpu: boolean;
+  webgpu: WebGpuStatus;
   freeBytes: number | null;
 }
 
@@ -28,6 +29,16 @@ function deviceMemory(): number | null {
 function useDevice(): DeviceInfo {
   const states = useModelDownloads((store) => store.states);
   const [freeBytes, setFreeBytes] = useState<number | null>(null);
+  const [webgpu, setWebgpu] = useState<WebGpuStatus>('checking');
+  useEffect(() => {
+    let mounted = true;
+    void webGpuStatus(navigator).then((status) => {
+      if (mounted) setWebgpu(status);
+    });
+    return () => {
+      mounted = false;
+    };
+  }, []);
   useEffect(() => {
     let live = true;
     function measure() {
@@ -42,7 +53,7 @@ function useDevice(): DeviceInfo {
       window.removeEventListener('focus', measure);
     };
   }, [states]);
-  return { memoryGb: deviceMemory(), webgpu: 'gpu' in navigator, freeBytes };
+  return { memoryGb: deviceMemory(), webgpu, freeBytes };
 }
 
 function ModelCard({ model, device }: { model: BrowserModel; device: DeviceInfo }): JSX.Element {
@@ -236,7 +247,7 @@ export function BrowserSetup(): JSX.Element {
     <>
       <Section title={t.device}>
         <ul className="plain-list stack tight">
-          <li>{t.webgpu(device.webgpu)}</li>
+          <li aria-live="polite">{t.webgpu[device.webgpu]}</li>
           <li>{t.memory(device.memoryGb)}</li>
           <li>
             {t.storage(device.freeBytes === null ? null : formatBytes(device.freeBytes, locale))}

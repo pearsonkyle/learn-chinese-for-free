@@ -255,7 +255,7 @@ function PanelContent(): JSX.Element {
   const mo = useMo();
   const { voice } = mo;
   const t = useAssistantMessages();
-  const errors = useAiMessages().errors;
+  const { errors, readingPrompt } = useAiMessages();
   const locale = useLocale();
   const navigate = useNavigate();
   const location = useLocation();
@@ -456,7 +456,11 @@ function PanelContent(): JSX.Element {
               {assistant.draft ? (
                 <ReplyText text={assistant.draft} dictionary={null} />
               ) : (
-                <span className="muted">{t.working}</span>
+                <span className="muted">
+                  {assistant.promptProgress === null
+                    ? t.working
+                    : readingPrompt(assistant.promptProgress)}
+                </span>
               )}
             </div>
           )}
@@ -546,7 +550,14 @@ function PanelContent(): JSX.Element {
             }}
           />
           {assistant.busy ? (
-            <button type="button" className="btn" onClick={assistant.stop}>
+            <button
+              type="button"
+              className="btn"
+              onClick={(event) => {
+                event.preventDefault();
+                assistant.stop();
+              }}
+            >
               {t.stop}
             </button>
           ) : (

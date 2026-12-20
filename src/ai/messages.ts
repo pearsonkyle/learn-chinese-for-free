@@ -1,5 +1,6 @@
 import { useLocale } from '../i18n/context';
 import type { Locale } from '../i18n/locale';
+import type { WebGpuStatus } from './browser/adapter';
 import type { BrowserModel } from './browser/catalog';
 import type { ModelState } from './browser/library';
 import type { AiProviderKind } from './config';
@@ -52,12 +53,13 @@ export interface AiMessages {
   trying: string;
   tryPrompt: string;
   tryResult: (seconds: string, rate: string) => string;
+  readingPrompt: (percent: number) => string;
   errors: Record<AiErrorKind, string>;
   help: string;
   helpItems: { name: string; text: string }[];
   httpsHelp: string;
   device: string;
-  webgpu: (yes: boolean) => string;
+  webgpu: Record<WebGpuStatus, string>;
   memory: (gb: number | null) => string;
   manageStorage: string;
   fastTab: string;
@@ -164,10 +166,13 @@ const en: AiMessages = {
   httpsHelp:
     'From this https site, a computer on your network needs an https address: for example “tailscale serve 1234” gives one. Chrome may instead ask to allow local network access; choose Allow. Or run the app on your computer with “npm run dev” and use http.',
   device: 'This device',
-  webgpu: (yes) =>
-    yes
-      ? 'Graphics acceleration (WebGPU): yes'
-      : 'Graphics acceleration: no, so replies are slower',
+  readingPrompt: (percent) => `Reading the conversation · ${String(percent)}%`,
+  webgpu: {
+    checking: 'Checking WebGPU…',
+    available: 'WebGPU adapter available',
+    fallback: 'WebGPU is using a fallback adapter',
+    unavailable: 'No WebGPU adapter available',
+  },
   memory: (gb) => (gb === null ? 'Memory: not reported' : `Memory: at least ${String(gb)} GB`),
   manageStorage: 'Manage offline downloads',
   fastTab: 'Open faster AI in a new tab',
@@ -309,7 +314,13 @@ const zhHans: AiMessages = {
   httpsHelp:
     '从这个 https 网站访问你网络中的电脑，需要 https 地址：例如“tailscale serve 1234”可以提供。Chrome 也可能询问是否允许访问本地网络，请选择允许。或者用“npm run dev”在你的电脑上运行本应用，并使用 http。',
   device: '本设备',
-  webgpu: (yes) => (yes ? '图形加速（WebGPU）：有' : '图形加速：无，回复会慢一些'),
+  webgpu: {
+    checking: '正在检查 WebGPU…',
+    available: '有可用的 WebGPU 适配器',
+    fallback: 'WebGPU 正在使用备用适配器',
+    unavailable: '没有可用的 WebGPU 适配器',
+  },
+  readingPrompt: (percent) => `正在读取对话 · ${String(percent)}%`,
   memory: (gb) => (gb === null ? '内存：未提供' : `内存：至少 ${String(gb)} GB`),
   manageStorage: '管理离线下载',
   fastTab: '在新标签页中启动 AI 加速',
@@ -444,7 +455,13 @@ const zhHant: AiMessages = {
   httpsHelp:
     '從這個 https 網站存取你網絡中的電腦，需要 https 地址：例如「tailscale serve 1234」可以提供。Chrome 也可能詢問是否允許存取本地網絡，請選擇允許。或者用「npm run dev」在你的電腦上運行本應用程式，並使用 http。',
   device: '本裝置',
-  webgpu: (yes) => (yes ? '圖形加速（WebGPU）：有' : '圖形加速：無，回覆會慢一些'),
+  webgpu: {
+    checking: '正在檢查 WebGPU…',
+    available: '有可用的 WebGPU 轉接器',
+    fallback: 'WebGPU 正在使用備用轉接器',
+    unavailable: '沒有可用的 WebGPU 轉接器',
+  },
+  readingPrompt: (percent) => `正在讀取對話 · ${String(percent)}%`,
   memory: (gb) => (gb === null ? '記憶體：未提供' : `記憶體：至少 ${String(gb)} GB`),
   manageStorage: '管理離線下載',
   fastTab: '在新分頁啟動 AI 加速',

@@ -9,7 +9,7 @@ import { runTurn } from '../../src/ai/conversation';
 import { stateCard, systemPrompt, withState } from '../../src/ai/prompt';
 import { toolDefinitions } from '../../src/ai/toolspec';
 import type { ToolContext } from '../../src/ai/tools';
-import type { ChatProvider, ToolCall } from '../../src/ai/types';
+import type { ChatProvider, ChatResult, ToolCall } from '../../src/ai/types';
 
 const url = process.env['MO_WORKFLOW_URL'];
 const out = process.env['MO_WORKFLOW_OUT'];
@@ -164,6 +164,7 @@ it.skipIf(!url)(
           const content =
             place === 'app' && !lookup ? withState(task.q, await stateCard(ctx, '/learn')) : task.q;
           const calls: ToolCall[] = [];
+          const responses: Pick<ChatResult, 'content' | 'finish' | 'toolCalls' | 'usage'>[] = [];
           let requests = 0;
           let tokens = 0;
           const provider: ChatProvider = {
@@ -173,6 +174,8 @@ it.skipIf(!url)(
               const result = await client.chat(request);
               calls.push(...result.toolCalls);
               tokens += result.usage?.completion ?? 0;
+              const { content, finish, toolCalls, usage } = result;
+              responses.push({ content, finish, toolCalls, usage });
               return result;
             },
           };
@@ -231,6 +234,7 @@ it.skipIf(!url)(
             tokens,
             ms,
             calls,
+            responses,
             ...(recovery ? { searches } : {}),
             reply: turn.reply,
             notes,

@@ -250,7 +250,7 @@ function Dictate({
 /** Talk → Chat freely: an open conversation with the learner's own model. */
 export default function FreeTalkPage(): JSX.Element {
   const t = useTalkMessages().free;
-  const errors = useAiMessages().errors;
+  const { errors, readingPrompt } = useAiMessages();
   const ai = useAi();
   const mo = useMo();
   const locale = useLocale();
@@ -272,6 +272,8 @@ export default function FreeTalkPage(): JSX.Element {
   const [history, setHistory] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  const [promptProgress, setPromptProgress] = useState<number | null>(null);
+  const waiting = promptProgress === null ? t.thinking : readingPrompt(promptProgress);
   const [text, setText] = useState('');
   const [problem, setProblem] = useState<AiErrorKind | 'empty' | null>(null);
   const controller = useRef<AbortController | null>(null);
@@ -323,12 +325,15 @@ export default function FreeTalkPage(): JSX.Element {
     }
     let replied = false;
     setDraft('');
+    setPromptProgress(null);
     setBusy(true);
     setProblem(null);
     try {
       const store = useAi.getState();
       const config = aiConfigOf(store);
-      const provider = await providerFor(config, store.apiKey);
+      const provider = await providerFor(config, store.apiKey, undefined, (progress) => {
+        if (controller.current === request && !signal.aborted) setPromptProgress(progress);
+      });
       const words = dictionary
         ? [...known].sort((a, b) => dictionary.frequency(b) - dictionary.frequency(a))
         : [...known];
@@ -392,6 +397,7 @@ export default function FreeTalkPage(): JSX.Element {
           setTurns((now) => now.slice(0, -1));
         }
         setBusy(false);
+        setPromptProgress(null);
       }
     }
   }
@@ -452,6 +458,7 @@ export default function FreeTalkPage(): JSX.Element {
               controller.current?.abort();
               controller.current = null;
               setBusy(false);
+              setPromptProgress(null);
               setRecording(false);
               setLive(false);
               setMic(false);
@@ -563,7 +570,7 @@ export default function FreeTalkPage(): JSX.Element {
                     } else void say(OPENING, false);
                   }}
                 >
-                  {busy ? t.thinking + ' · ' + t.stop : t.start}
+                  {busy ? waiting + ' · ' + t.stop : t.start}
                 </button>
                 {liveButton}
               </div>
@@ -595,7 +602,7 @@ export default function FreeTalkPage(): JSX.Element {
                     {draft}
                   </li>
                 ) : (
-                  <li className="muted">{t.thinking}</li>
+                  <li className="muted">{waiting}</li>
                 ))}
             </ol>
           )}
@@ -669,7 +676,9 @@ export default function FreeTalkPage(): JSX.Element {
                   <button
                     type="button"
                     className="btn"
-                    onClick={() => {
+                    onClick={(event) => {
+                      // The control becomes Submit when an abort settles during this click.
+                      event.preventDefault();
                       mo.voice.stop();
                       controller.current?.abort();
                     }}

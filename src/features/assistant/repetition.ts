@@ -10,6 +10,10 @@ export function repeatsPhrase(reply: string, request: string): boolean {
     if (!source.includes(run[0])) return true;
   }
   if (text.length < 40) return false;
-  const match = /(.{8,64}?)\1{4}/u.exec(text);
-  return !!match && /\p{L}/u.test(match[0]) && !request.replace(/\s+/gu, '').includes(match[0]);
+  for (const run of text.matchAll(/(.{8,64}?)\1{4}/gu)) {
+    if (!/\p{L}/u.test(run[0])) continue;
+    source ??= request.replace(/\s+/gu, '');
+    if (!source.includes(run[0])) return true;
+  }
+  return false;
 }
