@@ -19,8 +19,6 @@ const cases = [
   { locale: 'zh-Hant', place: 'mcp', added: '餅乾', already: '杏仁', missing: '酥紋匙' },
 ] as const;
 type Scenario = (typeof cases)[number];
-type Store = ReturnType<typeof fileContentStore>;
-type Dictionary = Awaited<ReturnType<Store['dictionary']>>;
 
 function prompts(test: Scenario) {
   const { added, already, missing } = test;
