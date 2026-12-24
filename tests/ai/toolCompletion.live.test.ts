@@ -242,6 +242,7 @@ it.skipIf(!endpoint || !output)(
           correctTool,
           correctEffect,
           stopped,
+          completedByApp: turn.completedByApp ?? null,
           passed: correctTool && correctEffect && stopped,
         });
       } finally {

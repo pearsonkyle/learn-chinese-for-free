@@ -164,6 +164,8 @@ export interface TurnResult {
   reply: string;
   /** True when the reply was made from tool summaries. */
   fallback: boolean;
+  /** A verified terminal action completed the turn without another model request. */
+  completedByApp?: 'practice';
   rounds: number;
   /** Tokens the model wrote over all rounds. */
   completionTokens: number;
@@ -731,7 +733,6 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
       // The exercise itself contains the requested interaction, including answer checking.
       // Do not ask the model for another action or let it reveal the exercise answers.
       assistant.content = '';
-      interrupted = true;
       break;
     }
     missedRounds = misses === fresh ? missedRounds + 1 : 0;
@@ -747,16 +748,18 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     summaries.push('I could not verify the requested review status.');
   }
   const answer = final?.content ?? '';
+  const completedPractice = singlePractice && practiceResult !== undefined;
   const fallback =
-    interrupted ||
-    blockedPreviewAction ||
-    partialSave ||
-    rejectedAction ||
-    invalidActions.size > 0 ||
-    echoesHeadword(answer, found) ||
-    failedWrites.size > 0 ||
-    unresolvedReads.size > 0 ||
-    (isEmptyReply(answer, toolNames) && summaries.length > 0);
+    !completedPractice &&
+    (interrupted ||
+      blockedPreviewAction ||
+      partialSave ||
+      rejectedAction ||
+      invalidActions.size > 0 ||
+      echoesHeadword(answer, found) ||
+      failedWrites.size > 0 ||
+      unresolvedReads.size > 0 ||
+      (isEmptyReply(answer, toolNames) && summaries.length > 0));
   let reply = fallback ? [...new Set(summaries)].join(' ') : answer;
   if (singlePractice && practiceResult) {
     const chinese = /\p{Script=Han}/u.test(learner) && !/\b(?:one|single)\b/i.test(learner);
@@ -781,7 +784,9 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     }
   }
   added.push({ role: 'assistant', content: reply });
-  if (fallback && final) {
+  if (completedPractice && final) {
+    final = { ...final, content: reply, toolCalls: [], reasoning: '', finish: 'stop' };
+  } else if (fallback && final) {
     final = { ...final, content: reply, toolCalls: [], reasoning: '' };
   }
   return {
@@ -789,6 +794,7 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     final: final as ChatResult,
     reply,
     fallback,
+    ...(completedPractice ? { completedByApp: 'practice' as const } : {}),
     rounds,
     completionTokens,
     toolResults,

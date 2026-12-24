@@ -348,6 +348,9 @@ describe('runTurn', () => {
     expect(events[0]?.outcome.action?.kind).toBe('practice');
     expect(visited).toEqual([]);
     expect(result.reply).toBe('练习准备好了，请在下方作答。');
+    expect(result.final.finish).toBe('stop');
+    expect(result.fallback).toBe(false);
+    expect(result.completedByApp).toBe('practice');
     expect(provider.requests).toHaveLength(1);
     expect(provider.requests[0]?.tools?.map((tool) => tool.name)).not.toContain('navigate');
     expect(provider.requests[0]?.tools?.map((tool) => tool.name)).not.toContain('make_note');
