@@ -76,6 +76,28 @@ describe('MCP server', () => {
     expect(nonsense.isError).toBe(true);
   });
 
+  it('uses the learning track from the backup for instructions and dictionary readings', async () => {
+    const seed = new LearnDatabase(`canto-seed-${String(Math.random())}`);
+    const backup = await createBackup(
+      seed,
+      { ...DEFAULT_SETTINGS, track: 'cantonese', script: 'traditional' },
+      NOW,
+    );
+    const original = JSON.stringify(backup);
+    await writeFile(join(folder, BACKUP_FILE), original);
+    await seed.delete();
+
+    const client = await connect();
+    expect(client.getInstructions()).toContain('numbered Jyutping');
+    const result = await client.callTool({ name: 'lookup_word', arguments: { word: '咖啡' } });
+    expect(result.isError).toBe(false);
+    expect(text(result)).toContain('咖啡 gaa3 fe1: coffee');
+    expect(text(result)).toContain('"pinyin":"kāfēi"');
+    expect(text(result)).toContain('"jyutping":"gaa3 fe1"');
+    expect(await readFile(join(folder, BACKUP_FILE), 'utf8')).toBe(original);
+    await client.close();
+  });
+
   it('starts from the backup in the workspace and writes changes back to it', async () => {
     const seed = new LearnDatabase(`seed-${String(Math.random())}`);
     await seed.cards.put(

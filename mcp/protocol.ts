@@ -5,21 +5,15 @@ import type { Workspace } from './workspace';
 
 /** The MCP side: lists the shared tools and runs them against the workspace. */
 
-const INSTRUCTIONS = systemPrompt({
-  locale: 'en',
-  track: 'mandarin',
-  script: 'simplified',
-  place: 'mcp',
-});
-
 /* eslint-disable @typescript-eslint/no-deprecated --
  * The low-level Server, on purpose: the tools already have JSON Schemas and
  * their own forgiving argument checks (shared with the in-app helper), which
  * McpServer would replace with stricter ones of its own. */
 export function mcpServer(workspace: Workspace): Server {
+  const instructions = systemPrompt({ ...workspace.ctx.settings(), locale: 'en', place: 'mcp' });
   const server = new Server(
     { name: 'free-live-translator', version: '0.31.0' },
-    { capabilities: { tools: {} }, instructions: INSTRUCTIONS },
+    { capabilities: { tools: {} }, instructions },
   );
   server.setRequestHandler(ListToolsRequestSchema, () => ({
     tools: workspace.tools.map((tool) => ({
