@@ -1,7 +1,8 @@
 /** End-to-end assistant store diagnostics with the real content, provider and write handlers. */
 import { writeFile } from 'node:fs/promises';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { fileContentStore } from '../../mcp/fileContent';
+import { ServerProvider } from '../../src/ai/client';
 import { DEFAULT_AI, useAi } from '../../src/ai/config';
 import { DEFAULT_SETTINGS, useSettings } from '../../src/app/settings';
 import { setContentStore } from '../../src/content/store';
@@ -10,6 +11,23 @@ import { useAssistant, type AssistantDeps } from '../../src/features/assistant/s
 
 const endpoint = process.env['MO_STORE_WORKFLOW_URL'];
 const output = process.env['MO_STORE_WORKFLOW_OUT'];
+
+// The pinned GGUF runs in a local native decoder during this diagnostic. Keep
+// the browser configuration so that every store-level route is exercised.
+vi.mock('../../src/ai/providers', () => ({
+  providerFor: () =>
+    Promise.resolve(
+      new ServerProvider({
+        baseUrl: endpoint ?? '',
+        model: 'gemma',
+        extraBody: {
+          chat_template_kwargs: { enable_thinking: false },
+          seed: 42,
+          cache_prompt: false,
+        },
+      }),
+    ),
+}));
 
 const scenarios = [
   {
@@ -56,7 +74,7 @@ it.skipIf(!endpoint || !output)(
     setContentStore(content);
     useAi
       .getState()
-      .update({ ...DEFAULT_AI, provider: 'server', baseUrl: endpoint, model: 'gemma' });
+      .update({ ...DEFAULT_AI, provider: 'browser', browserModel: 'mo-gemma4-e2b-iq4-xs-v1' });
     const rows: object[] = [];
     try {
       for (const scenario of scenarios) {
