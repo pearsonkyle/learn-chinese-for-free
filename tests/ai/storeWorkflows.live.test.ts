@@ -11,6 +11,7 @@ import { useAssistant, type AssistantDeps } from '../../src/features/assistant/s
 
 const endpoint = process.env['MO_STORE_WORKFLOW_URL'];
 const output = process.env['MO_STORE_WORKFLOW_OUT'];
+const family = process.env['MO_STORE_WORKFLOW_FAMILY'] === 'lfm' ? 'lfm' : 'gemma';
 
 // The pinned GGUF runs in a local native decoder during this diagnostic. Keep
 // the browser configuration so that every store-level route is exercised.
@@ -84,9 +85,11 @@ it.skipIf(!endpoint || !output)(
     const content = fileContentStore('public/content');
     await content.dictionary();
     setContentStore(content);
-    useAi
-      .getState()
-      .update({ ...DEFAULT_AI, provider: 'browser', browserModel: 'mo-gemma4-e2b-iq4-xs-v1' });
+    useAi.getState().update({
+      ...DEFAULT_AI,
+      provider: 'browser',
+      browserModel: family === 'lfm' ? 'mo-lfm3-omni-iq4-xs-v1' : 'mo-gemma4-e2b-iq4-xs-v1',
+    });
     const rows: object[] = [];
     try {
       for (const scenario of scenarios) {

@@ -139,6 +139,7 @@ function watch(context) {
   });
   return {
     problems,
+    current: () => where,
     at: (name) => {
       where = name;
     },
@@ -150,6 +151,7 @@ async function phase(page) {
 }
 
 let context;
+let log;
 let failed = false;
 try {
   await waitForServer();
@@ -170,7 +172,7 @@ try {
     ],
   });
 
-  const log = watch(context);
+  log = watch(context);
   if (!REAL_MODELS) {
     const files = fakeModels();
     console.log('No models in dist/: serving made-up model files to the saver.');
@@ -264,7 +266,27 @@ try {
   for (const [name, path] of pages) {
     log.at(name);
     await page.goto(BASE + path);
-    await page.locator('h1').first().waitFor({ timeout: 15_000 });
+    try {
+      await page.locator('h1').first().waitFor({ timeout: 15_000 });
+    } catch (error) {
+      const state = await page
+        .evaluate(async () => ({
+          path: location.pathname,
+          title: document.title,
+          online: navigator.onLine,
+          controller: navigator.serviceWorker.controller?.state ?? null,
+          workerStates: (await navigator.serviceWorker.getRegistrations()).map((registration) => ({
+            scope: registration.scope,
+            active: registration.active?.state ?? null,
+            waiting: registration.waiting?.state ?? null,
+            installing: registration.installing?.state ?? null,
+          })),
+          body: document.body?.innerText.slice(0, 500) ?? '',
+        }))
+        .catch(() => ({ path: page.url(), state: 'unavailable' }));
+      console.error('Offline route did not render:', name, JSON.stringify(state));
+      throw error;
+    }
     await page.waitForTimeout(700);
   }
   if (process.argv.includes('--stories')) {
@@ -692,6 +714,10 @@ try {
   );
 } catch (error) {
   failed = true;
+  if (log) {
+    console.error('Failed while checking:', log.current());
+    if (log.problems.length) console.error(log.problems.slice(-30).join('\n'));
+  }
   console.error(error);
 } finally {
   await context?.close();
