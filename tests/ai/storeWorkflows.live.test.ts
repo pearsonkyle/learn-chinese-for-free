@@ -34,6 +34,10 @@ const scenarios = [
     id: 'stationery',
     track: 'mandarin',
     locale: 'en',
+    cardsAfterSave: ['橡皮', '铅笔'],
+    notesAfterSave: [],
+    allowedCalls: [[], ['add_to_review'], [], ['lookup_word']],
+    requiredWrite: 'add_to_review',
     steps: [
       'Copy this draft into the chat as written. Do not save anything yet.\nReview draft: 铅笔、橡皮',
       'Save that draft now. When the save succeeds, reply only “Saved.”',
@@ -45,6 +49,10 @@ const scenarios = [
     id: 'cantonese-notebook',
     track: 'cantonese',
     locale: 'zh-Hant',
+    cardsAfterSave: [],
+    notesAfterSave: [{ title: '星期日', body: '我哋星期日去飲茶。' }],
+    allowedCalls: [[], ['make_note'], ['lookup_word'], []],
+    requiredWrite: 'make_note',
     steps: [
       '原文照抄喺對話入面，暫時唔好儲任何嘢。\n標題：星期日\n內文：我哋星期日去飲茶。',
       '而家儲低嗰份草稿。',
@@ -56,6 +64,10 @@ const scenarios = [
     id: 'science',
     track: 'mandarin',
     locale: 'en',
+    cardsAfterSave: ['行星'],
+    notesAfterSave: [],
+    allowedCalls: [[], ['lookup_word', 'add_to_review'], [], ['app_guide']],
+    requiredWrite: 'add_to_review',
     steps: [
       'Translate into Simplified Chinese: The telescope is ours, but the two spare batteries belong to the laboratory.',
       'Look up 行星 in the dictionary, then add it to review. Tell me the English meaning and whether it was saved.',
@@ -93,7 +105,7 @@ it.skipIf(!endpoint || !output)(
           navigate: (path) => visits.push(path),
         };
         try {
-          for (const question of scenario.steps) {
+          for (const [index, question] of scenario.steps.entries()) {
             const before = useAssistant.getState().history.length;
             const itemsBefore = useAssistant.getState().items.length;
             const visitsBefore = visits.length;
@@ -102,10 +114,30 @@ it.skipIf(!endpoint || !output)(
             const cards = await database.cards.toArray();
             const notes = await database.notes.toArray();
             const items = state.items.slice(itemsBefore);
+            const history = state.history.slice(before);
+            const actualCards = [...new Set(cards.map((card) => card.word))].sort();
+            const actualNotes = notes.map(({ title, body }) => ({ title, body }));
+            const actualVisits = visits.slice(visitsBefore);
+            const calls = history.flatMap((message) =>
+              message.role === 'assistant'
+                ? (message.toolCalls?.map((call) => call.name) ?? [])
+                : [],
+            );
+            const allowedCalls: readonly string[] = scenario.allowedCalls[index] ?? [];
+            const expectedCards = index === 0 ? [] : scenario.cardsAfterSave;
+            const expectedNotes = index === 0 ? [] : scenario.notesAfterSave;
+            const effectsCorrect =
+              JSON.stringify(actualCards) === JSON.stringify(expectedCards) &&
+              JSON.stringify(actualNotes) === JSON.stringify(expectedNotes) &&
+              !actualVisits.length;
+            const toolContract =
+              calls.every((name) => allowedCalls.includes(name)) &&
+              new Set(calls).size === calls.length &&
+              (index !== 1 || calls.includes(scenario.requiredWrite));
             rows.push({
               scenario: scenario.id,
               question,
-              history: state.history.slice(before),
+              history,
               items: items.map((item) =>
                 item.kind === 'reply'
                   ? {
@@ -117,9 +149,15 @@ it.skipIf(!endpoint || !output)(
                     }
                   : item,
               ),
-              cards: [...new Set(cards.map((card) => card.word))].sort(),
-              notes: notes.map(({ title, body }) => ({ title, body })),
-              visits: visits.slice(visitsBefore),
+              cards: actualCards,
+              notes: actualNotes,
+              visits: actualVisits,
+              expectedCards,
+              expectedNotes,
+              allowedCalls,
+              calls,
+              effectsCorrect,
+              toolContract,
             });
             await writeFile(output, JSON.stringify(rows, null, 2));
           }
