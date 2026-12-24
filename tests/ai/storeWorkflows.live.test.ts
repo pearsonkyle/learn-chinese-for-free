@@ -8,9 +8,11 @@ import { DEFAULT_SETTINGS, useSettings } from '../../src/app/settings';
 import { setContentStore } from '../../src/content/store';
 import { LearnDatabase, setDatabase } from '../../src/data/db';
 import { useAssistant, type AssistantDeps } from '../../src/features/assistant/store';
+import { sealedPage } from '../../src/features/assistant/sealed';
 
 const endpoint = process.env['MO_STORE_WORKFLOW_URL'];
 const output = process.env['MO_STORE_WORKFLOW_OUT'];
+const interactiveOutput = process.env['MO_STORE_INTERACTIVE_OUT'];
 const family = process.env['MO_STORE_WORKFLOW_FAMILY'] === 'lfm' ? 'lfm' : 'gemma';
 
 // The pinned GGUF runs in a local native decoder during this diagnostic. Keep
@@ -172,6 +174,95 @@ it.skipIf(!endpoint || !output)(
       }
       expect(rows).toHaveLength(12);
     } finally {
+      useAi.getState().update(DEFAULT_AI);
+      useSettings.getState().replace(DEFAULT_SETTINGS);
+      setContentStore(null);
+    }
+  },
+  1_200_000,
+);
+
+it.skipIf(!endpoint || !interactiveOutput)(
+  'captures real model-created learning exercises and a sandboxed interactive page',
+  async () => {
+    if (!endpoint || !interactiveOutput) throw new Error('Missing endpoint or output');
+    const content = fileContentStore('public/content');
+    await content.dictionary();
+    setContentStore(content);
+    useAi.getState().update({
+      ...DEFAULT_AI,
+      provider: 'browser',
+      browserModel: family === 'lfm' ? 'mo-lfm3-omni-iq4-xs-v1' : 'mo-gemma4-e2b-iq4-xs-v1',
+      playground: true,
+    });
+    const database = new LearnDatabase(`mo-interactive-workflow-${crypto.randomUUID()}`);
+    setDatabase(database);
+    useSettings
+      .getState()
+      .replace({ ...DEFAULT_SETTINGS, track: 'mandarin', script: 'simplified' });
+    const cases = [
+      {
+        id: 'planet-quiz',
+        task: 'quiz',
+        question: 'Create a meaning quiz using exactly 行星, 月球 and 恒星.',
+        tool: 'make_practice',
+      },
+      {
+        id: 'number-game',
+        task: 'game',
+        question:
+          'Create a tiny number game. Show 二 and two buttons labeled two and three. Clicking two displays Correct; clicking three displays Try again. Use only inline HTML and JavaScript.',
+        tool: 'make_playground',
+      },
+    ] as const;
+    const rows: object[] = [];
+    try {
+      for (const exercise of cases) {
+        useAssistant.getState().clear();
+        const visits: string[] = [];
+        const deps: AssistantDeps = {
+          locale: 'en',
+          currentPath: () => '/interactive',
+          navigate: (path) => visits.push(path),
+        };
+        await useAssistant.getState().send(exercise.question, deps, [], exercise.task);
+        const state = useAssistant.getState();
+        const calls = state.history.flatMap((message) =>
+          message.role === 'assistant' ? (message.toolCalls ?? []) : [],
+        );
+        const actions = state.items.flatMap((item) =>
+          item.kind === 'action' ? [item.action] : [],
+        );
+        const practice = actions.find((action) => action.kind === 'practice')?.practice;
+        const game = actions.find((action) => action.kind === 'playground');
+        const quizWords =
+          practice?.kind === 'quiz' ? practice.items.map((item) => item.word.word).sort() : [];
+        const effectsCorrect =
+          (await database.cards.count()) === 0 &&
+          (await database.notes.count()) === 0 &&
+          visits.length === 0;
+        rows.push({
+          ...exercise,
+          calls,
+          actions,
+          items: state.items,
+          effectsCorrect,
+          toolContract:
+            calls.length === 1 && calls[0]?.name === exercise.tool && actions.length === 1,
+          ...(exercise.task === 'quiz'
+            ? {
+                quizWords,
+                quizCorrect: JSON.stringify(quizWords) === JSON.stringify(['恒星', '月球', '行星']),
+              }
+            : { sealedHtml: game ? sealedPage(game.html) : null }),
+        });
+        await writeFile(interactiveOutput, JSON.stringify(rows, null, 2));
+      }
+      expect(rows).toHaveLength(2);
+    } finally {
+      useAssistant.getState().clear();
+      await database.delete();
+      setDatabase(null);
       useAi.getState().update(DEFAULT_AI);
       useSettings.getState().replace(DEFAULT_SETTINGS);
       setContentStore(null);
