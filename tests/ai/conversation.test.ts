@@ -224,6 +224,54 @@ describe('runTurn', () => {
     expect(await ctx.database.notes.count()).toBe(1);
     expect(result.reply).toBe('Saved.');
   });
+
+  it('reports a rejected review save even when the model claims success', async () => {
+    const provider = scripted([
+      { toolCalls: [call('add_to_review', { words: ['zzqvx'] })] },
+      { content: 'Saved.' },
+    ]);
+    const result = await runTurn({
+      provider,
+      system: 'You help.',
+      history: [{ role: 'user', content: 'Add zzqvx to review.' }],
+      tools: toolDefinitions('app'),
+      ctx,
+      context: 8192,
+      onText: vi.fn(),
+    });
+    expect(await ctx.database.cards.count()).toBe(0);
+    expect(result.reply).toContain('None of those are dictionary words: zzqvx');
+    expect(result.fallback).toBe(true);
+    expect(result.final.content).toBe(result.reply);
+    expect(result.added.at(-1)?.content).toBe(result.reply);
+    expect(provider.requests[0]?.onText).toBeDefined();
+    expect(provider.requests[1]?.onText).toBeUndefined();
+  });
+
+  it('preserves a failed save receipt when another requested save succeeds', async () => {
+    const result = await turn(
+      scripted([
+        { toolCalls: [call('add_to_review', { words: ['zzqvx'] })] },
+        { toolCalls: [call('add_to_review', { words: ['咖啡'] }, 'second')] },
+        { content: 'Both words were saved.' },
+      ]),
+      'Save zzqvx and 咖啡 separately.',
+    );
+    expect(await ctx.database.cards.count()).toBe(1);
+    expect(result.reply).toContain('None of those are dictionary words: zzqvx');
+    expect(result.reply).toContain('Added 咖啡 to review.');
+    expect(result.reply).not.toContain('Both words were saved');
+  });
+
+  it('reports an invalid action when the model never corrects its arguments', async () => {
+    const result = await turn(
+      scripted([{ toolCalls: [call('make_note', {})] }, { content: 'Saved.' }]),
+      'Create a note.',
+    );
+    expect(await ctx.database.notes.count()).toBe(0);
+    expect(result.reply).toContain('Bad arguments');
+    expect(result.fallback).toBe(true);
+  });
   it('runs the tools the model asks for, then returns its answer', async () => {
     const provider = scripted([
       { toolCalls: [call('lookup_word', { word: '咖啡' })], finish: 'tool_calls' },

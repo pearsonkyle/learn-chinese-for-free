@@ -67,6 +67,8 @@ export interface ToolOutcome {
   result: unknown;
   /** Storage may have partially succeeded. Never automatically retry this write. */
   writeFailed?: boolean;
+  /** Arguments were rejected before any handler ran. A corrected call is safe. */
+  invalidArguments?: boolean;
   /** A read-only handler failed temporarily and may safely be attempted again. */
   retryableRead?: boolean;
   /** Only a completed dictionary search with no matches, never a validation or storage error. */
@@ -759,14 +761,17 @@ export async function runTool(
   try {
     value = rawArguments.trim() === '' ? {} : JSON.parse(rawArguments);
   } catch {
-    return fail('The arguments were not valid JSON.');
+    return { ...fail('The arguments were not valid JSON.'), invalidArguments: true };
   }
   const parsed = spec.args.safeParse(value);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
-    return fail(
-      `Bad arguments${issue ? ` (${issue.path.join('.') || 'value'}: ${issue.message})` : ''}.`,
-    );
+    return {
+      ...fail(
+        `Bad arguments${issue ? ` (${issue.path.join('.') || 'value'}: ${issue.message})` : ''}.`,
+      ),
+      invalidArguments: true,
+    };
   }
   try {
     return await (

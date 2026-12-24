@@ -450,6 +450,8 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
   const saved = new Set<string>();
   const checked = new Set<string>();
   let partialSave = false;
+  let rejectedAction = false;
+  const invalidActions = new Set<string>();
   const failedWrites = new Map<string, ToolOutcome>();
   const summaries: string[] = [];
   const toolResults: string[] = [];
@@ -486,6 +488,8 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
       previewOnly ||
       chatOnly ||
       partialSave ||
+      rejectedAction ||
+      invalidActions.size ||
       failedWrites.size ||
       unresolvedReads.size ||
       requests + 1 === maxRounds
@@ -519,7 +523,12 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     const assistant: ChatMessage = {
       role: 'assistant',
       content:
-        needsCheck || partialSave || failedWrites.size || unresolvedReads.size
+        needsCheck ||
+        partialSave ||
+        failedWrites.size ||
+        unresolvedReads.size ||
+        rejectedAction ||
+        invalidActions.size
           ? ''
           : result.content,
       toolCalls: result.toolCalls,
@@ -580,6 +589,15 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
           outcome = await runTool(call.name, call.arguments, options.ctx);
         }
         if (outcome.writeFailed) failedWrites.set(call.name, outcome);
+        if (toolSpec(call.name)?.writes || PAGE_ACTIONS.has(call.name)) {
+          if (outcome.ok) {
+            invalidActions.delete(call.name);
+          } else {
+            assistant.content = '';
+            if (outcome.invalidArguments) invalidActions.add(call.name);
+            else rejectedAction = true;
+          }
+        }
         if (outcome.retryableRead || (attemptedRetry && !outcome.ok)) unresolvedReads.add(key);
         if (outcome.ok && outcome.action?.kind === 'added') {
           const data = outcome.result as {
@@ -655,6 +673,8 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     interrupted ||
     blockedPreviewAction ||
     partialSave ||
+    rejectedAction ||
+    invalidActions.size > 0 ||
     echoesHeadword(answer, found) ||
     failedWrites.size > 0 ||
     unresolvedReads.size > 0 ||
