@@ -39,6 +39,20 @@ describe('readingSlips', () => {
     expect(readingSlips('茶 (chà)', dictionary)[0]?.expected).toBe('chá');
   });
 
+  it('checks Cantonese readings against Jyutping with all six tones', () => {
+    const words = withWords('雨伞\t雨傘\tyu3 san3\tjyu5 saan3\t10\t\tumbrella');
+    expect(readingSlips('雨傘 (jyu5 saan3)', words, 'jyutping')).toEqual([]);
+    expect(readingSlips('雨傘 (jyu5saan3)', words, 'jyutping')).toEqual([]);
+    expect(readingSlips('雨傘 (jiu3 saap3)', words, 'jyutping')).toEqual([
+      { text: '雨傘', said: 'jiu3 saap3', expected: 'jyu5 saan3' },
+    ]);
+    expect(readingSlips('工作日 (gung1 zok3 jat6)', words, 'jyutping')).toEqual([]);
+    expect(readingSlips('工作日 (gung1 zok3 jat5)', words, 'jyutping')).toHaveLength(1);
+    expect(readingSlips('雨傘 (jy5u saan3)', words, 'jyutping')).toHaveLength(1);
+    expect(readingSlips('雨傘 (yǔsǎn)', words, 'jyutping')).toEqual([]);
+    expect(checkReply('雨傘 (jyu5 saan3)', words, [], 'jyutping').readings).toEqual([]);
+  });
+
   it('accepts any of a word’s readings', () => {
     expect(readingSlips('行 (háng) and 行 (xíng)', dictionary)).toEqual([]);
   });

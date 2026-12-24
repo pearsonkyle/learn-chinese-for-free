@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAi } from '../../../src/ai/config';
+import { useSettings } from '../../../src/app/settings';
 import type { ChatProvider, ChatRequest, ChatResult, ToolCall } from '../../../src/ai/types';
 import { saveNote } from '../../../src/data/notes';
 import { useAssistant } from '../../../src/features/assistant/store';
@@ -99,6 +100,33 @@ describe('the helper', () => {
     expect(script.requests).toHaveLength(0);
     await ask('What does 行 mean?');
     expect(script.requests).toHaveLength(1);
+  });
+
+  it('answers explicit single-word reading requests using the local dictionary in Cantonese', async () => {
+    useAi.getState().update({ provider: 'browser', browserModel: 'mo-lfm3-omni-iq4-xs-v1' });
+    useSettings.getState().update({ track: 'cantonese', script: 'traditional' });
+    const question = '幫我查「咖啡」喺字典嘅意思同粵拼，唔好加落溫習。';
+    await useAssistant
+      .getState()
+      .send(question, { locale: 'zh-Hant', currentPath: () => '/learn', navigate: vi.fn() });
+    const reply = useAssistant.getState().items.find((item) => item.kind === 'reply');
+    expect(reply).toMatchObject({ text: '咖啡 (gaa3 fe1) — coffee', check: { readings: [] } });
+    expect(script.requests).toHaveLength(0);
+    expect(await fixtures.database.cards.count()).toBe(0);
+  });
+
+  it('answers an explicit Mandarin meaning and pinyin question without saving', async () => {
+    useAi.getState().update({ provider: 'browser', browserModel: 'mo-lfm3-omni-iq4-xs-v1' });
+    const question =
+      'What does 咖啡 mean in English? Give its pinyin too, and do not add it to review.';
+    await useAssistant
+      .getState()
+      .send(question, { locale: 'en', currentPath: () => '/learn', navigate: vi.fn() });
+    expect(useAssistant.getState().items.find((item) => item.kind === 'reply')).toMatchObject({
+      text: '咖啡 (kāfēi) — coffee',
+    });
+    expect(script.requests).toHaveLength(0);
+    expect(await fixtures.database.cards.count()).toBe(0);
   });
 
   it('answers a dictionary request without offering a page change or unsolicited writes', async () => {

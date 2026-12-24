@@ -27,6 +27,8 @@ export interface ReplyCheck {
   numbers: string[];
 }
 
+type ReadingKind = 'pinyin' | 'jyutping';
+
 const TONE_MARK = /[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]/;
 
 /** Chinese followed by a reading in brackets: 咖啡 (kāfēi), 咖啡（ka1 fei1）. */
@@ -35,8 +37,8 @@ const PAIR = /(\p{Script=Han}+)\s*[(（]\s*([^()（）\p{Script=Han}]{1,80}?)\s*
 /** A reading that has tones, so English glosses in brackets are left alone. */
 function looksLikeReading(text: string): boolean {
   return (
-    /^[a-zA-ZüÜāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ:1-5\s'’·-]+$/.test(text) &&
-    (TONE_MARK.test(text) || /[a-z][1-5]/i.test(text))
+    /^[a-zA-ZüÜāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ:1-6\s'’·-]+$/.test(text) &&
+    (TONE_MARK.test(text) || /[a-z][1-6]/i.test(text))
   );
 }
 
@@ -53,7 +55,7 @@ function lettersOf(said: string): Letter[] {
     if (TONE_MARK.test(ch)) {
       const { base, tone } = readSyllable(ch);
       out.push({ ch: base, tone });
-    } else if (/[1-5]/.test(ch)) {
+    } else if (/[1-6]/.test(ch)) {
       // A tone number belongs to the syllable just written: put it on its last letter.
       const last = out.at(-1);
       if (last) {
@@ -74,7 +76,7 @@ interface Syllable {
 }
 
 /** Every way the dictionary reads a run of Chinese, capped so a long sentence stays cheap. */
-function readingsOf(text: string, dictionary: Dictionary): Syllable[][] | null {
+function readingsOf(text: string, dictionary: Dictionary, kind: ReadingKind): Syllable[][] | null {
   let options: Syllable[][] = [[]];
   for (const token of segment(text, dictionary)) {
     if (!token.han) {
@@ -86,19 +88,28 @@ function readingsOf(text: string, dictionary: Dictionary): Syllable[][] | null {
     }
     const chars = Array.from(token.text);
     const readings = [
-      ...new Set(entries.map((entry) => entry.pinyin.toLowerCase().replace(/u:/g, 'ü'))),
+      ...new Set(
+        entries.map((entry) =>
+          (kind === 'jyutping' ? entry.jyutping : entry.pinyin).toLowerCase().replace(/u:/g, 'ü'),
+        ),
+      ),
     ]
+      .filter((reading) => reading && (kind === 'pinyin' || /^(?:[a-z]+[1-6]\s*)+$/u.test(reading)))
       .slice(0, 4)
-      .map((pinyin) =>
-        pinyin
+      .map((reading) =>
+        reading
           .split(/\s+/)
           .filter(Boolean)
           .map((syllable, index) => {
+            if (kind === 'jyutping') {
+              return { base: syllable.slice(0, -1), tone: Number(syllable.slice(-1)), free: false };
+            }
             const parsed = parseSyllable(syllable);
             const char = chars[index] ?? '';
             return { base: parsed.base, tone: parsed.tone, free: char === '一' || char === '不' };
           }),
       );
+    if (!readings.length) return null;
     const next: Syllable[][] = [];
     for (const option of options) {
       for (const reading of readings) {
@@ -113,7 +124,11 @@ function readingsOf(text: string, dictionary: Dictionary): Syllable[][] | null {
 }
 
 /** Whether the written reading is this sequence of syllables, tones included. */
-function matches(letters: readonly Letter[], syllables: readonly Syllable[]): boolean {
+function matches(
+  letters: readonly Letter[],
+  syllables: readonly Syllable[],
+  kind: ReadingKind,
+): boolean {
   const bases = syllables.map((syllable) => syllable.base).join('');
   if (letters.map((letter) => letter.ch).join('') !== bases) {
     return false;
@@ -122,17 +137,23 @@ function matches(letters: readonly Letter[], syllables: readonly Syllable[]): bo
   for (const [index, syllable] of syllables.entries()) {
     const part = letters.slice(at, at + syllable.base.length);
     at += syllable.base.length;
-    const said = part.find((letter) => letter.tone > 0)?.tone ?? 5;
+    const said =
+      kind === 'jyutping'
+        ? part.slice(0, -1).some((letter) => letter.tone > 0)
+          ? 0
+          : (part.at(-1)?.tone ?? 0)
+        : (part.find((letter) => letter.tone > 0)?.tone ?? 5);
     const expected = syllable.tone;
     const nextTone = syllables[index + 1]?.tone;
     const fine =
       said === expected ||
-      syllable.free ||
-      // A neutral tone written with its full tone, or a full tone left unmarked.
-      expected === 5 ||
-      said === 5 ||
-      // Third-tone sandhi: 你好 written as ní hǎo.
-      (expected === 3 && said === 2 && nextTone === 3);
+      (kind === 'pinyin' &&
+        (syllable.free ||
+          // A neutral tone written with its full tone, or a full tone left unmarked.
+          expected === 5 ||
+          said === 5 ||
+          // Third-tone sandhi: 你好 written as ní hǎo.
+          (expected === 3 && said === 2 && nextTone === 3)));
     if (!fine) {
       return false;
     }
@@ -146,7 +167,11 @@ function plain(text: string): string {
 }
 
 /** Readings in the reply that are not the dictionary's. */
-export function readingSlips(reply: string, dictionary: Dictionary): ReadingSlip[] {
+export function readingSlips(
+  reply: string,
+  dictionary: Dictionary,
+  defaultKind: ReadingKind = 'pinyin',
+): ReadingSlip[] {
   const slips: ReadingSlip[] = [];
   for (const match of plain(reply).matchAll(PAIR)) {
     const text = match[1] ?? '';
@@ -154,16 +179,20 @@ export function readingSlips(reply: string, dictionary: Dictionary): ReadingSlip
     if (!looksLikeReading(said)) {
       continue;
     }
-    const options = readingsOf(text, dictionary);
+    const kind = TONE_MARK.test(said) ? 'pinyin' : /[a-z]6/i.test(said) ? 'jyutping' : defaultKind;
+    const options = readingsOf(text, dictionary, kind);
     if (!options || options.length === 0) {
       continue;
     }
     const letters = lettersOf(said);
-    if (!options.some((syllables) => matches(letters, syllables))) {
-      const first = segment(text, dictionary)
-        .filter((token) => token.han && token.entry)
-        .map((token) => markedWord(token.entry?.pinyin ?? ''))
-        .join(' ');
+    if (!options.some((syllables) => matches(letters, syllables, kind))) {
+      const first =
+        kind === 'jyutping'
+          ? (options[0]?.map((syllable) => syllable.base + String(syllable.tone)).join(' ') ?? '')
+          : segment(text, dictionary)
+              .filter((token) => token.han && token.entry)
+              .map((token) => markedWord(token.entry?.pinyin ?? ''))
+              .join(' ');
       slips.push({ text, said, expected: first });
     }
   }
@@ -276,11 +305,12 @@ export function checkReply(
   reply: string,
   dictionary: Dictionary,
   toolResults: readonly string[],
+  reading: ReadingKind = 'pinyin',
 ): ReplyCheck {
   return {
     notWords: notWords(reply, dictionary),
     guesses: guessedWords(reply, dictionary, toolResults),
-    readings: readingSlips(reply, dictionary),
+    readings: readingSlips(reply, dictionary, reading),
     numbers: unsupportedNumbers(reply, toolResults),
   };
 }

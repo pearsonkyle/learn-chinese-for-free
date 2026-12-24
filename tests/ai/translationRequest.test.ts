@@ -9,6 +9,12 @@ describe('standalone translation', () => {
     ['請翻譯成英文：我沒有遲到。', 'English', '我沒有遲到。'],
     ['翻譯做廣東話：Where are you?', 'Cantonese', 'Where are you?'],
     ['Translate to traditional Chinese: A\nB', 'Traditional', 'A\nB'],
+    ['Now translate into English: 我们只测量了三颗行星。', 'English', '我们只测量了三颗行星。'],
+    [
+      'Now please translate into Cantonese: We have a new lesson.',
+      'Cantonese',
+      'We have a new lesson.',
+    ],
     [
       'Translate into colloquial Hong Kong Cantonese. Only give the translation: The shop is open.',
       'colloquial Hong Kong Cantonese',
@@ -26,6 +32,7 @@ describe('standalone translation', () => {
     'Translate to English: that',
     'Open my notes and translate to English: 猫',
     'Translate to English and save: 猫',
+    'Now translate into English and save: 猫',
     'Translate into Hong Kong Cantonese. Save it to my notes: We are leaving.',
     '翻译成英文：',
     'Translate into Spanish: Hello',
@@ -39,6 +46,18 @@ describe('standalone translation', () => {
     expect(request?.system).toContain('听晚 = tomorrow evening');
     expect(request?.system).toContain('尋日 = yesterday');
     expect(request?.system).not.toContain('聽朝 =');
+    expect(translationInstruction('English', '後日先交份報告。')).toContain(
+      '後日 = the day after tomorrow',
+    );
+    expect(
+      translationInstruction(
+        'Mandarin in Simplified Chinese',
+        "Don't open the parcel until Friday.",
+      ),
+    ).toContain('cannot happen before');
+    expect(
+      translationInstruction('Mandarin in Simplified Chinese', 'Open the parcel on Friday.'),
+    ).not.toContain('cannot happen before');
     expect(translationInstruction('Mandarin in Simplified Chinese', '我下晝有課。')).toContain(
       '下晝 = 下午',
     );
@@ -97,6 +116,10 @@ describe('spoken practice', () => {
       practicePrompt('Open the Cantonese exercise and ask me in Cantonese.', cfg),
     ).toBeUndefined();
     expect(practicePrompt('What is next?', cfg)).toBeUndefined();
+    expect(practicePrompt('幫我查「雨傘」喺字典嘅意思同粵拼，唔好加落溫習。', cfg)).toBeUndefined();
+    expect(
+      practicePrompt('Look up 雨傘 in the dictionary and give Jyutping.', cfg),
+    ).toBeUndefined();
     expect(practicePrompt('用中文问我今天的天气。', cfg)).toContain('question in Chinese');
   });
   it('asks for age without supplying it and respects the writing system', () => {

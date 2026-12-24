@@ -1,6 +1,7 @@
 import { readingWords, type ReadingWord } from '../translator/readings';
 import type { Dictionary } from '../../engines/dictionary/dictionary';
 import { translationRequest } from '../../ai/translationRequest';
+import { meaningRequest } from './quickMeaning';
 import type { ChatMessage } from '../../ai/types';
 import { TONE_SETS } from '../speak/toneDrills';
 import type { PromptOptions } from '../../ai/prompt';
@@ -16,6 +17,8 @@ export function practicePrompt(
   history: readonly ChatMessage[] = [],
 ) {
   if (
+    meaningRequest(question) ||
+    /\b(?:look\s*up|dictionary)\b|[字词詞]典/iu.test(question) ||
     /\b(?:open|navigate|save|add|quiz|start|flashcards?|notes?|page|exercise|activity)\b|打开|打開|存到|保存|笔记|筆記|测验|測驗/i.test(
       question,
     )

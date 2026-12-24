@@ -253,17 +253,17 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
         !practice &&
         !translation &&
         config.provider === 'browser' &&
-        track === 'mandarin' &&
         !attachments.length &&
         !toolsOff(config).includes('lookup_word');
       const lookup = canLookup ? meaningRequest(question) : undefined;
-      const pair = canLookup ? recentPair(question, get().history) : undefined;
+      const pair =
+        canLookup && track === 'mandarin' ? recentPair(question, get().history) : undefined;
       let choice: ReturnType<typeof wordChoice>;
       if (lookup || pair) {
         const dictionary = await ctx.dictionary().catch(() => null);
         if (turn !== generation || signal.aborted) return;
         if (dictionary && pair) choice = wordChoice(pair, dictionary);
-        const meaning = dictionary && lookup && quickMeaning(lookup, dictionary);
+        const meaning = dictionary && lookup && quickMeaning(lookup, dictionary, track);
         if (meaning) {
           set((now) => ({
             history: [...now.history, asked, { role: 'assistant', content: meaning }],
@@ -276,7 +276,12 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
                 label:
                   deps.locale === 'en' ? 'Dictionary' : deps.locale === 'zh-Hans' ? '词典' : '詞典',
                 fallback: false,
-                check: checkReply(meaning, dictionary, []),
+                check: checkReply(
+                  meaning,
+                  dictionary,
+                  [],
+                  lookup.reading ?? (track === 'cantonese' ? 'jyutping' : 'pinyin'),
+                ),
                 seconds: (Date.now() - started) / 1000,
               },
             ],
@@ -377,7 +382,17 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
       }
       let check: ReplyCheck | null = null;
       try {
-        check = checkReply(result.reply, await ctx.dictionary(), result.toolResults);
+        const cantoneseReading = /jyutping|[粵粤]拼/iu.test(question);
+        const mandarinReading = /pinyin|拼音/iu.test(question);
+        const kind =
+          cantoneseReading !== mandarinReading
+            ? cantoneseReading
+              ? 'jyutping'
+              : 'pinyin'
+            : track === 'cantonese'
+              ? 'jyutping'
+              : 'pinyin';
+        check = checkReply(result.reply, await ctx.dictionary(), result.toolResults, kind);
       } catch {
         // No dictionary yet (first visit, offline): the reply is shown unchecked.
       }
