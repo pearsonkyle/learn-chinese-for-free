@@ -368,7 +368,7 @@ function lookupOrder(question: string): string {
 function echoesHeadword(text: string, found: ReadonlySet<string>): boolean {
   if (!found.size) return false;
   const labels =
-    /(?:英文(?:意思|含义|含義|翻译|翻譯)?(?:是|为|為|叫)|拼音(?:是|为|為)?|\b(?:english (?:meaning|translation)|pinyin|pronunciation|reading)(?: is)?)\s*[:：]?\s*["'“‘「]?([\p{Script=Han}]+)/giu;
+    /(?:英文(?:意思|含义|含義|翻译|翻譯)?(?:是|为|為|叫)|(?:意思|含义|含義)(?:是|为|為)|拼音(?:是|为|為)?|\b(?:english (?:meaning|translation)|pinyin|pronunciation|reading)(?: is)?)\s*[:：]?\s*["'“‘「]?([\p{Script=Han}]+)/giu;
   for (const match of text.replace(/[*_`]/g, '').matchAll(labels)) {
     if (match[1] && found.has(match[1])) return true;
   }

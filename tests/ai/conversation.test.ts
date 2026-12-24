@@ -490,6 +490,7 @@ describe('runTurn', () => {
 
   it.each([
     ['咖啡的英文意思是“咖啡”（coffee）。', true],
+    ['咖啡的意思是“咖啡”。', true],
     ['Its reading is **咖啡**, meaning coffee.', true],
     ['The word 咖啡 means coffee. Its pinyin is kāfēi.', false],
     ['咖啡的意思是咖啡饮品。', false],
