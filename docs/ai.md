@@ -404,4 +404,6 @@ In 32K mode, Mo starts compacting older conversation turns near a 16K prompt est
 
 If a dictionary or progress read fails temporarily and the learner permits a retry, Mo repeats the same read once and reports the verified result. The retry uses the existing action limit and never repeats a failed write.
 
+Explicit requests such as “Do not save anything yet”, “暂时不要保存任何内容” and “暫時唔好儲任何嘢” remove saving tools for that turn. Dictionary lookups remain available. A later approval restores the enabled saving tools, and an attempted premature save is reported as skipped.
+
 Mo estimates space for the system prompt, tool schemas, media and reply. Under pressure it keeps recent question and answer pairs and drops older tool traces before dropping whole turns. This runs locally without a summarization request. If an active tool exchange exceeds the budget, Mo reports the verified results and stops. It never sends the original question again stripped of those results. Token estimates depend on the tokenizer and cannot guarantee that every input fits.

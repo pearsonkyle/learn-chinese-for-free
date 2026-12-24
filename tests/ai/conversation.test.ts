@@ -82,6 +82,71 @@ function turn(provider: ChatProvider, question = '咖啡?', events: ToolEvent[] 
 }
 
 describe('runTurn', () => {
+  it.each([
+    'Show the draft in chat. Do not save anything yet.',
+    'Put these words into a draft first; wait for my approval before saving.',
+    '先把咖啡列出来让我确认，暂时不要加到复习里。',
+    '原文照抄喺對話入面，暫時唔好儲任何嘢。',
+    '寫低個清單俾我睇先，唔好加住。',
+  ])('keeps an explicit preview free of writes: %s', async (question) => {
+    const provider = scripted([
+      {
+        content: 'Saved!',
+        toolCalls: [
+          call('make_note', { title: 'Coffee', body: '咖啡' }),
+          call('add_to_review', { words: ['咖啡'] }),
+        ],
+      },
+    ]);
+    const result = await turn(provider, question);
+    expect(provider.requests[0]?.tools?.map((tool) => tool.name)).not.toContain('make_note');
+    expect(provider.requests[0]?.tools?.map((tool) => tool.name)).not.toContain('add_to_review');
+    expect(provider.requests[0]?.tools?.map((tool) => tool.name)).toContain('lookup_word');
+    expect(await ctx.database.notes.count()).toBe(0);
+    expect(await ctx.database.cards.count()).toBe(0);
+    expect(result.reply).toContain('Nothing was saved');
+    expect(JSON.stringify(result.added)).not.toContain('Saved!');
+
+    const approved = scripted([
+      { toolCalls: [call('add_to_review', { words: ['咖啡'] })] },
+      { content: 'Added 咖啡.' },
+    ]);
+    await runTurn({
+      provider: approved,
+      system: 'You help.',
+      history: [
+        { role: 'user', content: question },
+        ...result.added,
+        { role: 'user', content: 'Now add 咖啡 to review.' },
+      ],
+      tools: toolDefinitions('app'),
+      ctx,
+      context: 8192,
+    });
+    expect(approved.requests[0]?.tools?.map((tool) => tool.name)).toContain('add_to_review');
+    expect(await ctx.database.cards.count()).toBe(1);
+  });
+
+  it('keeps saving available when the no-save phrase is quoted as note content', async () => {
+    const provider = scripted([
+      { toolCalls: [call('make_note', { title: 'Example', body: 'Do not save anything yet.' })] },
+      { content: 'Saved.' },
+    ]);
+    await turn(provider, 'Save a note titled Example with body “Do not save anything yet.”');
+    expect(await ctx.database.notes.count()).toBe(1);
+  });
+
+  it('allows a read-only lookup during a preview', async () => {
+    const provider = scripted([
+      { toolCalls: [call('lookup_word', { word: '咖啡' })] },
+      { content: '咖啡 (kāfēi): coffee.' },
+    ]);
+    const result = await turn(provider, 'Look up 咖啡 for my draft. Do not save anything yet.');
+    expect(result.reply).toBe('咖啡 (kāfēi): coffee.');
+    expect(result.toolResults[0]).toContain('coffee');
+    expect(await ctx.database.cards.count()).toBe(0);
+  });
+
   it('blocks changed retries after a storage error and keeps the actual fallback result', async () => {
     const put = vi
       .spyOn(ctx.database.notes, 'put')

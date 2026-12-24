@@ -290,6 +290,24 @@ function permitsReadRetry(question: string): boolean {
     .some((clause) => allowed.test(clause) && !denied.test(clause));
 }
 
+// Recognise explicit requests to postpone all saving. Keep this scoped to the
+// current learner turn so that a later approval can use the original tools.
+function defersWrites(question: string): boolean {
+  const clauses = question
+    .replace(/“[^”]*”|「[^」]*」|『[^』]*』|"[^"\n]*"/gu, '')
+    .split(/[,.!?;:，。！？；：\n]/u)
+    .map((clause) => clause.trim());
+  const english =
+    /^(?:(?:please )?(?:do not|don't|don’t|never) save (?:anything(?: yet)?|yet|until i (?:approve|confirm))|(?:please )?wait for (?:my )?(?:approval|confirmation) before saving)$/iu;
+  const mandarin =
+    /^(?:请|請)?(?:先|暂时|暫時)(?:不要|别|別)(?:保存(?:任何(?:内容|內容|东西|東西))?|(?:加入|加到|添加到|放入)[复複][习習](?:里|裏|裡)?)(?:先)?$/u;
+  const cantonese =
+    /^(?:唔該)?(?:暫時|依家|而家)?唔好(?:儲(?:低)?(?:任何嘢|住)?|加(?:住|落(?:去|複習|溫習)))$/u;
+  return clauses.some(
+    (clause) => english.test(clause) || mandarin.test(clause) || cantonese.test(clause),
+  );
+}
+
 // Keep the requested order explicit for small models that jump straight to the familiar term.
 // Extract only individual terms. Never copy arbitrary learner instructions into the system prompt.
 function lookupOrder(question: string): string {
@@ -369,6 +387,12 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
   const learner = learnerText(options.history[lastUser]?.content ?? '');
   const question = learner.toLowerCase();
   const canRetryRead = permitsReadRetry(learner);
+  const previewOnly =
+    options.tools.some((tool) => toolSpec(tool.name)?.writes) && defersWrites(learner);
+  if (previewOnly) {
+    options = { ...options, tools: options.tools.filter((tool) => !toolSpec(tool.name)?.writes) };
+  }
+  let blockedWrite = false;
   let missedRounds = 0;
   let interrupted = false;
   const added: ChatMessage[] = [];
@@ -376,6 +400,9 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
   const system =
     options.system +
     (toolNames.has('lookup_word') ? lookupOrder(learner) : '') +
+    (previewOnly
+      ? '\nThe learner requested a preview without saving. Provide it in the chat and wait for approval.'
+      : '') +
     (canRetryRead
       ? '\nThe app handles one authorised retry for a temporary read failure. Use its verified result and do not repeat the read. Answer in plain language without reproducing internal receipt fields.'
       : '');
@@ -434,6 +461,7 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     const attempt = { ...request, provider };
     if (
       needsCheck ||
+      previewOnly ||
       partialSave ||
       failedWrites.size ||
       unresolvedReads.size ||
@@ -485,7 +513,14 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
       const before = ran.get(key);
       let content: string;
       const failed = failedWrites.get(call.name);
-      if (failed) {
+      if (previewOnly && toolSpec(call.name)?.writes) {
+        blockedWrite = true;
+        const reason =
+          'Nothing was saved. The learner requested a preview and has not approved saving yet.';
+        content = JSON.stringify({ error: reason });
+        summaries.push(reason);
+        assistant.content = '';
+      } else if (failed) {
         content = JSON.stringify(failed.result);
       } else if (before) {
         content = JSON.stringify({
@@ -589,6 +624,7 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
   const answer = final?.content ?? '';
   const fallback =
     interrupted ||
+    blockedWrite ||
     partialSave ||
     echoesHeadword(answer, found) ||
     failedWrites.size > 0 ||
