@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { safeLocalStorage } from '../lib/sessionMarker';
-import { browserModel as catalogModel } from './browser/catalog';
+import { browserModel as catalogModel, DEFAULT_HISTORY_TARGET } from './browser/catalog';
 import type { MediaKind } from './types';
 
 /**
@@ -48,6 +48,12 @@ export const DEFAULT_AI: AiConfig = {
   playground: false,
   serverMedia: [],
 };
+
+/** Prefer the model's tested history window while retaining the selected hard context. */
+export function conversationHistoryTarget(config: AiConfig): number {
+  const model = config.provider === 'browser' ? catalogModel(config.browserModel) : null;
+  return Math.min(config.context, model?.historyTarget ?? DEFAULT_HISTORY_TARGET);
+}
 
 /** Common local servers and their default addresses. */
 export const SERVER_PRESETS = [

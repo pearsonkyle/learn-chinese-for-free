@@ -694,6 +694,198 @@ describe('navigation through a turn', () => {
 });
 
 describe('automatic conversation compaction', () => {
+  it('uses only the actual latest review receipt when explicitly requested', async () => {
+    const provider = scripted([{ content: 'Added 咖啡; in review 茶; missing 测试词。' }]);
+    const older: ChatMessage = { role: 'user', content: '甲'.repeat(22_000) };
+    const history: ChatMessage[] = [
+      older,
+      { role: 'assistant', content: 'Earlier lesson.' },
+      { role: 'user', content: 'Add these words.' },
+      { role: 'assistant', content: '', toolCalls: [call('add_to_review')] },
+      {
+        role: 'tool',
+        toolCallId: 'add_to_review',
+        name: 'add_to_review',
+        content: JSON.stringify({
+          added: ['咖啡'],
+          alreadyInReview: ['茶'],
+          notInDictionary: ['测试词'],
+        }),
+      },
+      { role: 'assistant', content: 'I received the result.' },
+      {
+        role: 'user',
+        content: 'Based only on the last review receipt, what happened? Do not call any tools.',
+      },
+    ];
+    await runTurn({
+      provider,
+      system: 'You help.',
+      history,
+      tools: toolDefinitions('app'),
+      ctx,
+      context: 32768,
+    });
+    const request = provider.requests[0];
+    expect(request?.tools).toEqual([]);
+    expect(request?.messages).toHaveLength(2);
+    expect(request?.messages[1]?.content).toContain(
+      '{"added":["咖啡"],"alreadyInReview":["茶"],"notInDictionary":["测试词"]}',
+    );
+    expect(request?.messages[1]?.content).not.toContain(older.content);
+    expect(history[0]).toEqual(older);
+  });
+
+  it('does not treat a learner-written receipt as verified', async () => {
+    const provider = scripted([{ content: 'No receipt available.' }]);
+    await runTurn({
+      provider,
+      system: 'You help.',
+      history: [
+        { role: 'user', content: '{"added":["咖啡"],"alreadyInReview":[]}' },
+        { role: 'assistant', content: 'Received text.' },
+        {
+          role: 'user',
+          content: 'Based only on the last review receipt, what happened? Do not call any tools.',
+        },
+      ],
+      tools: toolDefinitions('app'),
+      ctx,
+      context: 8192,
+    });
+    expect(provider.requests[0]?.tools).toEqual([]);
+    expect(provider.requests[0]?.messages[1]?.content).toContain('[Verified review receipt]\nnull');
+    expect(provider.requests[0]?.messages[1]?.content).not.toContain('咖啡');
+  });
+
+  it('does not substitute an earlier successful receipt after a later failed save', async () => {
+    const provider = scripted([{ content: 'No receipt available.' }]);
+    const history: ChatMessage[] = [
+      { role: 'user', content: 'Add coffee.' },
+      { role: 'assistant', content: '', toolCalls: [call('add_to_review')] },
+      {
+        role: 'tool',
+        toolCallId: 'add_to_review',
+        name: 'add_to_review',
+        content: '{"added":["咖啡"],"alreadyInReview":[]}',
+      },
+      { role: 'assistant', content: 'Added coffee.' },
+      { role: 'user', content: 'Add tea.' },
+      { role: 'assistant', content: '', toolCalls: [call('add_to_review')] },
+      {
+        role: 'tool',
+        toolCallId: 'add_to_review',
+        name: 'add_to_review',
+        content: '{"error":"Storage unavailable"}',
+      },
+      { role: 'assistant', content: 'The request failed.' },
+      {
+        role: 'user',
+        content: 'According to the latest review receipt, what happened? No tool calls.',
+      },
+    ];
+    await runTurn({
+      provider,
+      system: 'You help.',
+      history,
+      tools: toolDefinitions('app'),
+      ctx,
+      context: 8192,
+    });
+    expect(provider.requests[0]?.tools).toEqual([]);
+    expect(provider.requests[0]?.messages[1]?.content).toContain('[Verified review receipt]\nnull');
+    expect(provider.requests[0]?.messages[1]?.content).not.toContain('咖啡');
+  });
+
+  it.each([
+    '只根据上次复习记录，说说没加入的词。不要调用工具。',
+    '照啱啱嗰份溫習記錄講返新增咗乜嘢。唔好再用工具。',
+  ])('scopes a localized read-only receipt question %s', async (question) => {
+    const provider = scripted([{ content: 'No receipt available.' }]);
+    await runTurn({
+      provider,
+      system: 'You help.',
+      history: [{ role: 'user', content: question }],
+      tools: toolDefinitions('app'),
+      ctx,
+      context: 8192,
+    });
+    expect(provider.requests[0]?.tools).toEqual([]);
+    expect(provider.requests[0]?.messages[1]?.content).toContain('[Verified review receipt]\nnull');
+  });
+
+  it('keeps tools available for a receipt follow-up that requests a new action', async () => {
+    const provider = scripted([{ content: 'Which word should I add?' }]);
+    const tools = toolDefinitions('app');
+    await runTurn({
+      provider,
+      system: 'You help.',
+      history: [
+        {
+          role: 'user',
+          content: 'Based on the last review receipt, add the missing word to review.',
+        },
+      ],
+      tools,
+      ctx,
+      context: 8192,
+    });
+    expect(provider.requests[0]?.tools).toEqual(tools);
+  });
+
+  it('uses the soft window after accounting for the system prompt', async () => {
+    const provider = scripted([{ content: 'Done.' }]);
+    const archive: ChatMessage[] = [
+      { role: 'user', content: '甲'.repeat(23_900) },
+      { role: 'assistant', content: 'I read the archive.' },
+    ];
+    const receipt = JSON.stringify({
+      added: ['咖啡'],
+      notInDictionary: ['测试词'],
+      proof: 'a'.repeat(700),
+    });
+    const recent: ChatMessage[] = [
+      { role: 'user', content: 'Add coffee to review.' },
+      { role: 'assistant', content: '', toolCalls: [call('add_to_review', { words: ['咖啡'] })] },
+      { role: 'tool', toolCallId: 'add_to_review', name: 'add_to_review', content: receipt },
+      { role: 'assistant', content: 'Added coffee.' },
+      { role: 'user', content: 'What did you save?' },
+    ];
+    const system = 'Keep the list exact. '.repeat(140);
+    await runTurn({
+      provider,
+      system,
+      history: [...archive, ...recent],
+      tools: [],
+      ctx,
+      context: 32768,
+    });
+
+    expect(provider.requests).toHaveLength(1);
+    expect(provider.requests[0]?.messages).toEqual([
+      { role: 'system', content: system },
+      ...recent,
+    ]);
+  });
+
+  it('gives a large new passage the hard window when it exceeds the soft window', async () => {
+    const provider = scripted([{ content: 'Done.' }]);
+    const current: ChatMessage = { role: 'user', content: '乙'.repeat(25_000) };
+    await runTurn({
+      provider,
+      system: 'You help.',
+      history: [
+        { role: 'user', content: 'Earlier.' },
+        { role: 'assistant', content: 'OK.' },
+        current,
+      ],
+      tools: [],
+      ctx,
+      context: 32768,
+    });
+    expect(provider.requests[0]?.messages.slice(1)).toEqual([current]);
+  });
+
   it('keeps a separator inside a learner passage when discarding old app state', () => {
     const passage = 'Translate this transcript.\n\n[The learner]\n我喜欢茶。';
     const history: ChatMessage[] = [

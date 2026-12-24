@@ -1,6 +1,6 @@
 import { practicePrompt, practiceTurns } from '../../src/features/assistant/practicePrompt';
 import { describe, it, expect } from 'vitest';
-import { translationRequest } from '../../src/ai/translationRequest';
+import { translationInstruction, translationRequest } from '../../src/ai/translationRequest';
 import { translationTurn } from '../../src/ai/translationTurn';
 
 describe('standalone translation', () => {
@@ -9,6 +9,12 @@ describe('standalone translation', () => {
     ['請翻譯成英文：我沒有遲到。', 'English', '我沒有遲到。'],
     ['翻譯做廣東話：Where are you?', 'Cantonese', 'Where are you?'],
     ['Translate to traditional Chinese: A\nB', 'Traditional', 'A\nB'],
+    [
+      'Translate into colloquial Hong Kong Cantonese. Only give the translation: The shop is open.',
+      'colloquial Hong Kong Cantonese',
+      'The shop is open.',
+    ],
+    ['只給簡體中文譯文：The train left early.', 'Simplified', 'The train left early.'],
   ])('separates text from instructions for %s', (question, target, text) => {
     const result = translationRequest(question);
     expect(result?.system).toContain(target);
@@ -20,10 +26,36 @@ describe('standalone translation', () => {
     'Translate to English: that',
     'Open my notes and translate to English: 猫',
     'Translate to English and save: 猫',
+    'Translate into Hong Kong Cantonese. Save it to my notes: We are leaving.',
     '翻译成英文：',
     'Translate into Spanish: Hello',
   ])('preserves the conversation for %s', (q) => {
     expect(translationRequest(q)).toBeUndefined();
+  });
+
+  it('explains Cantonese time expressions when present in the source', () => {
+    const request = translationRequest('Translate into English: 我听晚唔得閒，尋日就得。');
+    expect(request?.source).toBe('我听晚唔得閒，尋日就得。');
+    expect(request?.system).toContain('听晚 = tomorrow evening');
+    expect(request?.system).toContain('尋日 = yesterday');
+    expect(request?.system).not.toContain('聽朝 =');
+    expect(translationInstruction('Mandarin in Simplified Chinese', '我下晝有課。')).toContain(
+      '下晝 = 下午',
+    );
+    expect(translationInstruction('English', '車站明早七點開門。')).toContain(
+      '明早 = tomorrow morning',
+    );
+    expect(translationInstruction('Mandarin in Traditional Chinese', '後日朝早返學。')).toContain(
+      '後日朝早 = 後天早上',
+    );
+  });
+
+  it('keeps planned and completed events distinct in Cantonese', () => {
+    const request = translationRequest('Translate into Cantonese: The train leaves in an hour.');
+    expect(request?.system).toContain(
+      'scheduled and future actions distinct from completed actions',
+    );
+    expect(request?.system).not.toContain('As time expressions:');
   });
 });
 

@@ -12,6 +12,7 @@ import {
 } from '../../src/ai/client';
 import {
   aiReady,
+  conversationHistoryTarget,
   DEFAULT_AI,
   parseAiConfig,
   readApiKey,
@@ -311,4 +312,19 @@ it('offers three memory tiers and migrates legacy choices conservatively', async
   ]) {
     expect(parseAiConfig(JSON.stringify({ context })).context).toBe(expected);
   }
+});
+
+it('uses shorter history for browser LFM and retains each selected hard context', () => {
+  const lfm = {
+    ...DEFAULT_AI,
+    provider: 'browser' as const,
+    browserModel: 'mo-lfm3-omni-iq4-xs-v1',
+    context: 32768 as const,
+  };
+  expect(conversationHistoryTarget(lfm)).toBe(16384);
+  expect(conversationHistoryTarget({ ...lfm, browserModel: 'mo-gemma4-e2b-iq4-xs-v1' })).toBe(
+    24576,
+  );
+  expect(conversationHistoryTarget({ ...lfm, context: 4096 })).toBe(4096);
+  expect(conversationHistoryTarget({ ...lfm, provider: 'server' })).toBe(24576);
 });

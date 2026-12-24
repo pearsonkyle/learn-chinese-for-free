@@ -2,7 +2,7 @@ import { PracticeVoices } from '../words/PracticeVoices';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useId, useMemo, useRef, useState, type JSX } from 'react';
 import { Link } from 'react-router';
-import { aiConfigOf, aiReady, useAi } from '../../ai/config';
+import { aiConfigOf, aiReady, conversationHistoryTarget, useAi } from '../../ai/config';
 import { estimateTokens, fitHistory } from '../../ai/conversation';
 import {
   freeTalkPrompt,
@@ -344,10 +344,18 @@ export default function FreeTalkPage(): JSX.Element {
         compact: config.provider === 'browser',
       });
       const maxTokens = config.thinking ? 768 : 300;
-      const budget = config.context - estimateTokens(system) - maxTokens - 128;
+      const prefixTokens = estimateTokens(system) + 128;
+      const budget = config.context - prefixTokens - maxTokens;
+      const preferredBudget = Math.max(
+        0,
+        Math.min(budget, conversationHistoryTarget(config) - prefixTokens),
+      );
       let voiced = '';
       const result = await provider.chat({
-        messages: [{ role: 'system', content: system }, ...fitHistory([...history, asked], budget)],
+        messages: [
+          { role: 'system', content: system },
+          ...fitHistory([...history, asked], budget, preferredBudget),
+        ],
         temperature: 0.35,
         // A thinking model needs room to think before it answers.
         maxTokens,

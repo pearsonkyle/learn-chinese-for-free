@@ -5,6 +5,7 @@
  */
 
 export const MAX_BROWSER_CONTEXT = 32768;
+export const DEFAULT_HISTORY_TARGET = 24 * 1024;
 
 export type ModelFileRole = 'model' | 'mmproj';
 
@@ -29,6 +30,8 @@ export interface BrowserModel {
   files: ModelFile[];
   /** Rough memory needed while it runs, in MB (weights plus an 8k context). */
   memoryMb: number;
+  /** Earlier history rolls over near this prompt size. Current turns can use the hard context. */
+  historyTarget?: number;
   licence: { name: string; url: string };
   /** What else it understands besides text. */
   media: ModelMedia[];
@@ -65,6 +68,7 @@ export const BROWSER_MODELS: readonly BrowserModel[] = [
       },
     ],
     memoryMb: 2100,
+    historyTarget: 16 * 1024,
     licence: LFM,
     media: ['image', 'audio'],
     strength: 'pilot',

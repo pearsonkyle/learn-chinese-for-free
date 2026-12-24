@@ -5,7 +5,7 @@ import { navigationRequest } from './navigationRequest';
 import { cantonesePractice, practicePrompt, practiceTurns } from './practicePrompt';
 import { translationRequest } from '../../ai/translationRequest';
 import { create } from 'zustand';
-import { aiConfigOf, toolsOff, useAi } from '../../ai/config';
+import { aiConfigOf, conversationHistoryTarget, toolsOff, useAi } from '../../ai/config';
 import { runTurn, withoutMedia } from '../../ai/conversation';
 import { checkReply, type ReplyCheck } from '../../ai/facts';
 import { stateCard, systemPrompt, withState } from '../../ai/prompt';
@@ -269,6 +269,7 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
         ...(translation || practice || choice || dictionaryTurn ? { temperature: 0 } : {}),
         ctx,
         context: config.context,
+        compactAt: conversationHistoryTarget(config),
         signal,
         onText: (draft) => {
           if (turn === generation && !signal.aborted) {

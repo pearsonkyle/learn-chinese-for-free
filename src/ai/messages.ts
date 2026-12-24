@@ -214,7 +214,7 @@ const en: AiMessages = {
   downloadAnyway: 'Download anyway',
   context: 'Conversation memory',
   contextDetail:
-    'Older turns compact automatically. Use 4K to save memory, 8K for most chats, or 32K for long chats on devices with plenty of free memory.',
+    'Use 4K to save memory or 8K for most chats. In 32K mode, older turns are shortened around 16K for browser LFM and 24K for other models, leaving room for long messages and tool results.',
   thinking: 'Think before answering',
   thinkingDetail: 'Slower; sometimes better for grammar questions.',
   serverMedia: { image: 'The model can see pictures', audio: 'The model can hear sound' },
@@ -356,7 +356,7 @@ const zhHans: AiMessages = {
   downloadAnyway: '仍然下载',
   context: '对话记忆',
   contextDetail:
-    '较早的对话会自动压缩。4K 节省内存，8K 适合日常对话，内存充足时可选 32K 进行长对话。',
+    '4K 节省内存，8K 适合日常对话。使用 32K 时，浏览器 LFM 模型在提示接近 16K 时压缩旧对话，其他模型在接近 24K 时压缩，为长消息和工具结果留出空间。',
   thinking: '先思考再回答',
   thinkingDetail: '较慢；有时对语法问题更好。',
   serverMedia: { image: '模型能看图片', audio: '模型能听声音' },
@@ -497,7 +497,7 @@ const zhHant: AiMessages = {
   downloadAnyway: '仍然下載',
   context: '對話記憶',
   contextDetail:
-    '較早的對話會自動壓縮。4K 節省記憶體，8K 適合日常對話，記憶體充足時可選 32K 進行長對話。',
+    '4K 節省記憶體，8K 適合日常對話。使用 32K 時，瀏覽器 LFM 模型在提示接近 16K 時壓縮舊對話，其他模型在接近 24K 時壓縮，為長訊息和工具結果留出空間。',
   thinking: '先思考再回答',
   thinkingDetail: '較慢；有時對語法問題更好。',
   serverMedia: { image: '模型能看圖片', audio: '模型能聽聲音' },
