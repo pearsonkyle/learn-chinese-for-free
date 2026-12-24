@@ -147,6 +147,38 @@ describe('runTurn', () => {
     expect(await ctx.database.cards.count()).toBe(0);
   });
 
+  it.each([
+    'Copy the draft to the chat as written. Do not save anything yet.\nReview draft: 咖啡',
+    '把下面的草稿原样发在对话里，暂时不要保存任何内容。\n复习草稿：咖啡',
+    '原文照抄喺對話入面，暫時唔好儲任何嘢。\n複習草稿：咖啡',
+  ])('does not navigate on a chat-only preview: %s', async (question) => {
+    const provider = scripted([
+      {
+        content: 'Opened!',
+        toolCalls: [call('navigate', { page: 'learn' }), call('open_lesson')],
+      },
+    ]);
+    const result = await turn(provider, question);
+    const names = provider.requests[0]?.tools?.map((tool) => tool.name);
+    expect(names).not.toContain('navigate');
+    expect(names).not.toContain('open_lesson');
+    expect(names).not.toContain('start_talk');
+    expect(names).toContain('lookup_word');
+    expect(visited).toEqual([]);
+    expect(result.reply).toContain('The page was not opened');
+    expect(JSON.stringify(result.added)).not.toContain('Opened!');
+  });
+
+  it('preserves a separate navigation request during an unsaved preview', async () => {
+    const provider = scripted([
+      { toolCalls: [call('navigate', { page: 'review' })] },
+      { content: 'The review page is open. Draft: 咖啡.' },
+    ]);
+    await turn(provider, 'Open review. Show the draft in chat. Do not save anything yet.');
+    expect(visited).toEqual(['/review']);
+    expect(provider.requests[0]?.tools?.map((tool) => tool.name)).not.toContain('add_to_review');
+  });
+
   it('blocks changed retries after a storage error and keeps the actual fallback result', async () => {
     const put = vi
       .spyOn(ctx.database.notes, 'put')

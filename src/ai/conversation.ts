@@ -295,17 +295,30 @@ function permitsReadRetry(question: string): boolean {
 function defersWrites(question: string): boolean {
   const clauses = question
     .replace(/“[^”]*”|「[^」]*」|『[^』]*』|"[^"\n]*"/gu, '')
-    .split(/[,.!?;:，。！？；：\n]/u)
+    .split(/[,.!?;:，。！？；：\n]|\s+but\s+/iu)
     .map((clause) => clause.trim());
   const english =
-    /^(?:(?:please )?(?:do not|don't|don’t|never) save (?:anything(?: yet)?|yet|until i (?:approve|confirm))|(?:please )?wait for (?:my )?(?:approval|confirmation) before saving)$/iu;
+    /^(?:(?:but )?(?:please )?(?:do not|don't|don’t|never) save (?:anything(?: yet)?|it yet|yet|until i (?:approve|confirm))|(?:please )?wait for (?:my )?(?:approval|confirmation) before saving)$/iu;
   const mandarin =
-    /^(?:请|請)?(?:先|暂时|暫時)(?:不要|别|別)(?:保存(?:任何(?:内容|內容|东西|東西))?|(?:加入|加到|添加到|放入)[复複][习習](?:里|裏|裡)?)(?:先)?$/u;
+    /^(?:请|請)?(?:还是|還是)?(?:先|暂时|暫時)(?:不要|别|別|不)(?:存|保存(?:任何(?:内容|內容|东西|東西))?|(?:加入|加到|添加到|放入)[复複][习習](?:里|裏|裡)?)(?:先)?$/u;
   const cantonese =
-    /^(?:唔該)?(?:暫時|依家|而家)?唔好(?:儲(?:低)?(?:任何嘢|住)?|加(?:住|落(?:去|複習|溫習)))$/u;
+    /^(?:唔該)?(?:先|暫時|依家|而家)?唔好(?:儲(?:低|存)?(?:任何嘢|住)?|加(?:住|落(?:去|複習|溫習))|\s*save(?:住)?)$/iu;
   return clauses.some(
     (clause) => english.test(clause) || mandarin.test(clause) || cantonese.test(clause),
   );
+}
+
+// These actions change the page, even though they do not write learner data.
+const PAGE_ACTIONS = new Set(['navigate', 'open_lesson', 'start_talk']);
+
+function previewInChat(question: string): boolean {
+  const instructions = question
+    .split('\n', 1)[0]
+    ?.replace(/“[^”]*”|「[^」]*」|『[^』]*』|"[^"\n]*"/gu, '');
+  const text = instructions ?? '';
+  const chat = /\b(?:in|to|into) (?:the )?chat\b|聊天[里裏裡]|[对對][话話](?:[里裏裡]|入面|度)/iu;
+  const only = /\b(?:copy|only|just|as written|verbatim)\b|原[样樣文]|照抄|只在|只需|淨係|净系/u;
+  return chat.test(text) && only.test(text.toLowerCase());
 }
 
 // Keep the requested order explicit for small models that jump straight to the familiar term.
@@ -387,12 +400,21 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
   const learner = learnerText(options.history[lastUser]?.content ?? '');
   const question = learner.toLowerCase();
   const canRetryRead = permitsReadRetry(learner);
-  const previewOnly =
-    options.tools.some((tool) => toolSpec(tool.name)?.writes) && defersWrites(learner);
-  if (previewOnly) {
-    options = { ...options, tools: options.tools.filter((tool) => !toolSpec(tool.name)?.writes) };
+  const deferred = defersWrites(learner);
+  const previewOnly = deferred && options.tools.some((tool) => toolSpec(tool.name)?.writes);
+  const chatOnly =
+    deferred && options.tools.some((tool) => PAGE_ACTIONS.has(tool.name)) && previewInChat(learner);
+  if (previewOnly || chatOnly) {
+    options = {
+      ...options,
+      tools: options.tools.filter(
+        (tool) =>
+          !(previewOnly && toolSpec(tool.name)?.writes) &&
+          !(chatOnly && PAGE_ACTIONS.has(tool.name)),
+      ),
+    };
   }
-  let blockedWrite = false;
+  let blockedPreviewAction = false;
   let missedRounds = 0;
   let interrupted = false;
   const added: ChatMessage[] = [];
@@ -400,7 +422,7 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
   const system =
     options.system +
     (toolNames.has('lookup_word') ? lookupOrder(learner) : '') +
-    (previewOnly
+    (previewOnly || chatOnly
       ? '\nThe learner requested a preview without saving. Provide it in the chat and wait for approval.'
       : '') +
     (canRetryRead
@@ -462,6 +484,7 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     if (
       needsCheck ||
       previewOnly ||
+      chatOnly ||
       partialSave ||
       failedWrites.size ||
       unresolvedReads.size ||
@@ -514,9 +537,15 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
       let content: string;
       const failed = failedWrites.get(call.name);
       if (previewOnly && toolSpec(call.name)?.writes) {
-        blockedWrite = true;
+        blockedPreviewAction = true;
         const reason =
           'Nothing was saved. The learner requested a preview and has not approved saving yet.';
+        content = JSON.stringify({ error: reason });
+        summaries.push(reason);
+        assistant.content = '';
+      } else if (chatOnly && PAGE_ACTIONS.has(call.name)) {
+        blockedPreviewAction = true;
+        const reason = 'The page was not opened. The learner requested the preview in chat.';
         content = JSON.stringify({ error: reason });
         summaries.push(reason);
         assistant.content = '';
@@ -624,7 +653,7 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
   const answer = final?.content ?? '';
   const fallback =
     interrupted ||
-    blockedWrite ||
+    blockedPreviewAction ||
     partialSave ||
     echoesHeadword(answer, found) ||
     failedWrites.size > 0 ||

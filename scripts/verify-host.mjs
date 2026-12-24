@@ -34,6 +34,7 @@ try {
   await context.grantPermissions(['microphone'], { origin: root.origin });
   const page = await context.newPage();
   page.setDefaultTimeout(120000);
+  page.on('pageerror', (error) => console.warn('Page error', error.message));
   const response = await page.goto(new URL('learn/story/lore-mo', root).href, {
     waitUntil: 'domcontentloaded',
   });
@@ -44,6 +45,7 @@ try {
   // hosts to keep making progress, but report a stalled or rejected install.
   let previous = -1;
   let lastChange = Date.now();
+  let reloaded = false;
   const deadline = lastChange + 20 * 60_000;
   for (;;) {
     const state = await page.evaluate(async () => {
@@ -55,11 +57,22 @@ try {
         ready: false,
         count: entries.length,
         installing: registration?.installing?.state,
+        waiting: registration?.waiting?.state,
+        active: registration?.active?.state,
+        scope: registration?.scope,
         last: entries.length ? new URL(entries.at(-1).url).pathname : null,
       };
     });
     if (state.ready) break;
     console.log('Offline installation', state);
+    // A browser can have an activated worker before the original cold page
+    // acquires its controller. Verify a real navigation through that worker.
+    if (state.active === 'activated' && !reloaded) {
+      reloaded = true;
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.locator('#story-questions').waitFor({ state: 'attached' });
+      continue;
+    }
     if (state.count > previous) lastChange = Date.now();
     previous = state.count;
     assert(Date.now() < deadline && Date.now() - lastChange < 120000, 'Offline install stalled');
