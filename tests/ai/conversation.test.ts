@@ -330,21 +330,40 @@ describe('runTurn', () => {
     expect(toolMessage?.content).toMatch(/^\{"summary":"咖啡 kāfēi: coffee/);
   });
 
-  it('shows only the one requested matching exercise even if the model changes its arguments', async () => {
+  it('stops after the one requested matching exercise even if the model requests more actions', async () => {
     const provider = scripted([
-      { toolCalls: [call('make_practice', { kind: 'match', words: ['咖啡', '茶'] })] },
       {
-        content: 'Created another!',
-        toolCalls: [call('make_practice', { kind: 'tones', words: ['咖啡', '茶'] }, 'repeat')],
+        content: 'Answers: coffee and tea.',
+        toolCalls: [
+          call('make_practice', { kind: 'match', words: ['咖啡', '茶'] }),
+          call('make_practice', { kind: 'tones', words: ['咖啡', '茶'] }, 'repeat'),
+          call('navigate', { page: 'learn' }),
+        ],
       },
+      { content: 'Created another!', toolCalls: [call('quiz_me')] },
     ]);
     const events: ToolEvent[] = [];
     const result = await turn(provider, '用咖啡和茶做一个词语与意思配对的练习。', events);
     expect(events).toHaveLength(1);
     expect(events[0]?.outcome.action?.kind).toBe('practice');
-    expect(provider.requests[1]?.tools?.map((tool) => tool.name)).not.toContain('make_practice');
-    expect(result.reply).toContain('Showed the learner the exercise');
-    expect(result.rounds).toBe(2);
+    expect(visited).toEqual([]);
+    expect(result.reply).toBe('练习准备好了，请在下方作答。');
+    expect(provider.requests).toHaveLength(1);
+    expect(provider.requests[0]?.tools?.map((tool) => tool.name)).not.toContain('navigate');
+    expect(provider.requests[0]?.tools?.map((tool) => tool.name)).not.toContain('make_note');
+    expect(result.added.filter((message) => message.role === 'tool')).toHaveLength(3);
+    expect(JSON.stringify(result.added)).not.toContain('Answers: coffee and tea.');
+  });
+
+  it('keeps a separately requested lookup available with one exercise', async () => {
+    const provider = scripted([
+      { toolCalls: [call('lookup_word', { word: '咖啡' })] },
+      { toolCalls: [call('make_practice', { kind: 'match', words: ['咖啡', '茶'] })] },
+      { content: 'Try the exercise below.' },
+    ]);
+    const events: ToolEvent[] = [];
+    await turn(provider, 'Look up 咖啡, then make one practice exercise.', events);
+    expect(events.map((event) => event.call.name)).toEqual(['lookup_word', 'make_practice']);
   });
 
   it('allows two explicitly requested exercises', async () => {

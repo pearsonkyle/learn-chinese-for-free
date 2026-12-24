@@ -348,6 +348,9 @@ function requestsOnePractice(question: string): boolean {
     ) &&
     !/\b(?:another|multiple|several|two|three)\s+(?:[a-z]+\s+){0,4}(?:exercises?|practices?|drills?)\b|(?:另外|再做|再来|再嚟|多[个個份]|[两兩三四五][个個份])[^。！？；\n]{0,20}(?:练习|練習|測驗|测验)/iu.test(
       text,
+    ) &&
+    !/\b(?:look up|save|add to review|open|navigate to|export)\b|查(?:字典|词典|詞典)|保存|儲低|打开|打開|加入复习|加入複習|加落溫習|导出|匯出/iu.test(
+      text,
     )
   );
 }
@@ -433,22 +436,23 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
   const canRetryRead = permitsReadRetry(learner);
   const deferred = defersWrites(learner);
   const noTools = declinesTools(learner) && options.tools.length > 0;
+  const singlePractice =
+    options.tools.some((tool) => tool.name === 'make_practice') && requestsOnePractice(learner);
   const previewOnly = deferred && options.tools.some((tool) => toolSpec(tool.name)?.writes);
   const chatOnly =
     options.tools.some((tool) => PAGE_ACTIONS.has(tool.name)) &&
-    ((deferred && previewInChat(learner)) || defersNavigation(learner));
-  if (previewOnly || chatOnly || noTools) {
+    ((deferred && previewInChat(learner)) || defersNavigation(learner) || singlePractice);
+  if (previewOnly || chatOnly || noTools || singlePractice) {
     options = {
       ...options,
       tools: options.tools.filter(
         (tool) =>
           !noTools &&
-          !(previewOnly && toolSpec(tool.name)?.writes) &&
+          !((previewOnly || singlePractice) && toolSpec(tool.name)?.writes) &&
           !(chatOnly && PAGE_ACTIONS.has(tool.name)),
       ),
     };
   }
-  const singlePractice = requestsOnePractice(learner);
   let practiceResult: ToolOutcome | undefined;
   let blockedPreviewAction = false;
   let missedRounds = 0;
@@ -465,6 +469,9 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
       ? '\nThe learner asked to stay on the current page. Explain in chat without opening another page.'
       : '') +
     (noTools ? '\nAnswer from the conversation. The learner explicitly declined tool calls.' : '') +
+    (singlePractice
+      ? '\nThe learner requested one exercise in chat. Use make_practice once; do not save or navigate.'
+      : '') +
     (canRetryRead
       ? '\nThe app handles one authorised retry for a temporary read failure. Use its verified result and do not repeat the read. Answer in plain language without reproducing internal receipt fields.'
       : '');
@@ -519,15 +526,8 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     const request =
       requests + 1 === maxRounds
         ? { ...options, tools: [] }
-        : failedWrites.size || (singlePractice && practiceResult)
-          ? {
-              ...options,
-              tools: options.tools.filter(
-                (t) =>
-                  !failedWrites.has(t.name) &&
-                  !(singlePractice && practiceResult && t.name === 'make_practice'),
-              ),
-            }
+        : failedWrites.size
+          ? { ...options, tools: options.tools.filter((t) => !failedWrites.has(t.name)) }
           : options;
     const attempt = { ...request, provider };
     if (
@@ -535,6 +535,7 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
       previewOnly ||
       chatOnly ||
       noTools ||
+      singlePractice ||
       partialSave ||
       rejectedAction ||
       invalidActions.size ||
@@ -600,6 +601,12 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
         content = JSON.stringify({ error: reason });
         summaries.push(reason);
         assistant.content = '';
+      } else if (singlePractice && toolSpec(call.name)?.writes) {
+        blockedPreviewAction = true;
+        const reason = 'Nothing was saved. The learner requested one exercise in chat.';
+        content = JSON.stringify({ error: reason });
+        summaries.push(reason);
+        assistant.content = '';
       } else if (previewOnly && toolSpec(call.name)?.writes) {
         blockedPreviewAction = true;
         const reason =
@@ -615,10 +622,10 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
         assistant.content = '';
       } else if (failed) {
         content = JSON.stringify(failed.result);
-      } else if (singlePractice && practiceResult && call.name === 'make_practice') {
+      } else if (singlePractice && practiceResult) {
         content = JSON.stringify({
           summary: practiceResult.summary,
-          note: 'The requested exercise is already shown. Let the learner try it before creating another.',
+          note: 'The requested exercise is already shown. No additional action was run.',
         });
         assistant.content = '';
       } else if (before) {
@@ -720,6 +727,13 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
       }
       added.push({ role: 'tool', toolCallId: call.id, name: call.name, content });
     }
+    if (singlePractice && practiceResult) {
+      // The exercise itself contains the requested interaction, including answer checking.
+      // Do not ask the model for another action or let it reveal the exercise answers.
+      assistant.content = '';
+      interrupted = true;
+      break;
+    }
     missedRounds = misses === fresh ? missedRounds + 1 : 0;
     if (fresh === 0) {
       // Discard any unverified claim accompanying the ignored calls.
@@ -743,7 +757,29 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     failedWrites.size > 0 ||
     unresolvedReads.size > 0 ||
     (isEmptyReply(answer, toolNames) && summaries.length > 0);
-  const reply = fallback ? [...new Set(summaries)].join(' ') : answer;
+  let reply = fallback ? [...new Set(summaries)].join(' ') : answer;
+  if (singlePractice && practiceResult) {
+    const chinese = /\p{Script=Han}/u.test(learner) && !/\b(?:one|single)\b/i.test(learner);
+    const settings = options.ctx.settings();
+    const cantonese = settings.track === 'cantonese';
+    const traditional = settings.script === 'traditional';
+    const data = practiceResult.result as { leftOut?: string[] };
+    const skipped = data.leftOut?.join('、');
+    reply = chinese
+      ? cantonese
+        ? '練習準備好喇，喺下面試吓啦。'
+        : traditional
+          ? '練習準備好了，請在下方作答。'
+          : '练习准备好了，请在下方作答。'
+      : 'Your exercise is ready. Try it below.';
+    if (skipped) {
+      reply += chinese
+        ? traditional || cantonese
+          ? `字典未收錄：${skipped}。`
+          : `词典未收录：${skipped}。`
+        : ` Words missing from the dictionary: ${skipped}.`;
+    }
+  }
   added.push({ role: 'assistant', content: reply });
   if (fallback && final) {
     final = { ...final, content: reply, toolCalls: [], reasoning: '' };
