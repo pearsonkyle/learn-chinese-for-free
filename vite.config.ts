@@ -57,7 +57,7 @@ export default defineConfig({
     spaFallback(),
     VitePWA({
       registerType: 'autoUpdate',
-      injectRegister: 'auto',
+      injectRegister: null,
       includeAssets: ['icons/apple-touch-icon.png', 'icons/favicon.svg'],
       manifest: pwaManifest,
       workbox: {

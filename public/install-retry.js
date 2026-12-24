@@ -43,9 +43,10 @@
       return download(request, options);
     };
     const scope = worker.registration.scope;
-    const order = worker.sceneOrder ?? [];
+    const order = worker.precacheOrder ?? worker.sceneOrder ?? [];
     const positions = new Map(order.map((path, index) => [scope + path, index]));
     const pending = new Map();
+    const readAhead = 8;
     // Only on a fresh install. On updates Workbox skips unchanged files.
     worker.fetch = (request, options) => {
       const at = positions.get(request.url);
@@ -58,7 +59,11 @@
         return retry(request, options);
       const result = pending.get(request.url) ?? retry(request, options);
       pending.delete(request.url);
-      for (let i = at + 1; i < Math.min(at + 6, order.length) && pending.size < 5; i++) {
+      for (
+        let i = at + 1;
+        i < Math.min(at + readAhead + 1, order.length) && pending.size < readAhead;
+        i++
+      ) {
         const url = scope + order[i];
         if (!pending.has(url)) {
           // Attach rejection handling immediately, retry normally when consumed.

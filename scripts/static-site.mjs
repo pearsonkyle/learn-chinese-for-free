@@ -55,13 +55,17 @@ for (const path of paths) {
 console.log(`Prepared ${paths.size} deep links at ${base}`);
 
 // Workbox installs sequentially. A distant CDN can exceed the browser's
-// five-minute install lifetime on thousands of small scene assets. Pass the
+// install lifetime on thousands of small scene and pronunciation assets. Pass the
 // actual precache order to the bounded read-ahead in install-retry.js.
 const workerPath = join(out, 'sw.js');
 const worker = await readFile(workerPath, 'utf8');
-const scenes = Array.from(
-  worker.matchAll(/\burl:"(scenes\/[\w./-]+\.(?:mp3|webp))"/g),
+const media = Array.from(
+  worker.matchAll(/\burl:"((?:scenes|pronunciation)\/[\w./-]+\.(?:mp3|webp))"/g),
   (m) => m[1],
 );
-if (!scenes.length) throw new Error('No scene assets in service worker');
-await writeFile(workerPath, 'self.sceneOrder=' + JSON.stringify(scenes) + ';\n' + worker);
+if (
+  !media.some((path) => path.startsWith('scenes/')) ||
+  !media.some((path) => path.startsWith('pronunciation/'))
+)
+  throw new Error('Missing learning media in service worker');
+await writeFile(workerPath, 'self.precacheOrder=' + JSON.stringify(media) + ';\n' + worker);
