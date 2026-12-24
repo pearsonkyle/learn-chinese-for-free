@@ -169,6 +169,47 @@ describe('runTurn', () => {
     expect(JSON.stringify(result.added)).not.toContain('Opened!');
   });
 
+  it.each([
+    'Recommend my next lesson without opening the page.',
+    '请告诉我下一课该学什么，暂时别打开课程。',
+    '話畀我知下一課學乜，唔好開頁面。',
+  ])('keeps a read-only recommendation on the current page: %s', async (question) => {
+    const provider = scripted([
+      { content: 'Opened!', toolCalls: [call('navigate', { page: 'learn' }), call('open_lesson')] },
+    ]);
+    const result = await turn(provider, question);
+    const names = provider.requests[0]?.tools?.map((tool) => tool.name);
+    expect(names).toContain('next_step');
+    expect(names).not.toContain('navigate');
+    expect(names).not.toContain('open_lesson');
+    expect(names).not.toContain('start_talk');
+    expect(visited).toEqual([]);
+    expect(result.reply).toContain('The page was not opened');
+  });
+
+  it('keeps a separately requested navigation action available', async () => {
+    const provider = scripted([
+      { toolCalls: [call('navigate', { page: 'review' })] },
+      { content: 'Review is open.' },
+    ]);
+    await turn(provider, 'Open review. Do not open a lesson.');
+    expect(visited).toEqual(['/review']);
+  });
+
+  it('honors an explicit request to answer without tools', async () => {
+    const provider = scripted([
+      { content: 'Saved!', toolCalls: [call('make_note', { title: 'Coffee', body: '咖啡' })] },
+    ]);
+    const result = await turn(
+      provider,
+      'Tell me what we discussed. Do not call any tools or save anything.',
+    );
+    expect(provider.requests[0]?.tools).toEqual([]);
+    expect(await ctx.database.notes.count()).toBe(0);
+    expect(result.reply).toContain('No tool actions were run');
+    expect(result.rounds).toBe(1);
+  });
+
   it('preserves a separate navigation request during an unsaved preview', async () => {
     const provider = scripted([
       { toolCalls: [call('navigate', { page: 'review' })] },
@@ -287,6 +328,34 @@ describe('runTurn', () => {
     expect(result.added.map((message) => message.role)).toEqual(['assistant', 'tool', 'assistant']);
     const toolMessage = provider.requests[1]?.messages.find((message) => message.role === 'tool');
     expect(toolMessage?.content).toMatch(/^\{"summary":"咖啡 kāfēi: coffee/);
+  });
+
+  it('shows only the one requested matching exercise even if the model changes its arguments', async () => {
+    const provider = scripted([
+      { toolCalls: [call('make_practice', { kind: 'match', words: ['咖啡', '茶'] })] },
+      {
+        content: 'Created another!',
+        toolCalls: [call('make_practice', { kind: 'tones', words: ['咖啡', '茶'] }, 'repeat')],
+      },
+    ]);
+    const events: ToolEvent[] = [];
+    const result = await turn(provider, '用咖啡和茶做一个词语与意思配对的练习。', events);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.outcome.action?.kind).toBe('practice');
+    expect(provider.requests[1]?.tools?.map((tool) => tool.name)).not.toContain('make_practice');
+    expect(result.reply).toContain('Showed the learner the exercise');
+    expect(result.rounds).toBe(2);
+  });
+
+  it('allows two explicitly requested exercises', async () => {
+    const provider = scripted([
+      { toolCalls: [call('make_practice', { kind: 'match', words: ['咖啡', '茶'] })] },
+      { toolCalls: [call('make_practice', { kind: 'tones', words: ['咖啡', '茶'] }, 'second')] },
+      { content: 'Try the exercises below.' },
+    ]);
+    const events: ToolEvent[] = [];
+    await turn(provider, 'Create two exercises, a matching drill and a tone drill.', events);
+    expect(events).toHaveLength(2);
   });
 
   it('answers a repeated call with the earlier result and stops a loop', async () => {
@@ -930,7 +999,12 @@ describe('navigation through a turn', () => {
 });
 
 describe('automatic conversation compaction', () => {
-  it('uses only the actual latest review receipt when explicitly requested', async () => {
+  it.each([
+    'Based only on the last review receipt, what happened? Do not call any tools.',
+    'From our conversation, which word was newly added, which was already in review, and which word was missing? Do not call any tools or save anything.',
+    '根据我们的对话，哪些词是新增的，哪些已经在复习，哪些缺失？不要调用工具。',
+    '照我哋嘅對話，邊個詞啱啱加咗，邊個本身有，邊個字典搵唔到？唔好再用工具。',
+  ])('uses the single verified receipt for a read-only status question: %s', async (question) => {
     const provider = scripted([{ content: 'Added 咖啡; in review 茶; missing 测试词。' }]);
     const older: ChatMessage = { role: 'user', content: '甲'.repeat(22_000) };
     const history: ChatMessage[] = [
@@ -951,7 +1025,7 @@ describe('automatic conversation compaction', () => {
       { role: 'assistant', content: 'I received the result.' },
       {
         role: 'user',
-        content: 'Based only on the last review receipt, what happened? Do not call any tools.',
+        content: question,
       },
     ];
     await runTurn({
@@ -970,6 +1044,57 @@ describe('automatic conversation compaction', () => {
     );
     expect(request?.messages[1]?.content).not.toContain(older.content);
     expect(history[0]).toEqual(older);
+  });
+
+  it('preserves conversation context when several receipts could answer an implicit status question', async () => {
+    const provider = scripted([{ content: 'There were two review operations.' }]);
+    const history: ChatMessage[] = [
+      { role: 'user', content: 'Add coffee.' },
+      {
+        role: 'assistant',
+        content: '',
+        toolCalls: [call('add_to_review', { words: ['咖啡'] }, 'first')],
+      },
+      {
+        role: 'tool',
+        name: 'add_to_review',
+        toolCallId: 'first',
+        content: '{"added":["咖啡"],"alreadyInReview":[]}',
+      },
+      { role: 'assistant', content: 'Added coffee.' },
+      { role: 'user', content: 'Add tea.' },
+      {
+        role: 'assistant',
+        content: '',
+        toolCalls: [call('add_to_review', { words: ['茶'] }, 'second')],
+      },
+      {
+        role: 'tool',
+        name: 'add_to_review',
+        toolCallId: 'second',
+        content: '{"added":["茶"],"alreadyInReview":[]}',
+      },
+      { role: 'assistant', content: 'Added tea.' },
+      {
+        role: 'user',
+        content:
+          'From our conversation, which was newly added, which was already in review, and which was missing? Do not call any tools.',
+      },
+    ];
+    await runTurn({
+      provider,
+      system: 'You help.',
+      history,
+      tools: toolDefinitions('app'),
+      ctx,
+      context: 8192,
+    });
+    const request = provider.requests[0];
+    expect(request?.tools).toEqual([]);
+    expect(request?.messages.filter((message) => message.role === 'tool')).toHaveLength(2);
+    expect(
+      request?.messages.some((message) => message.content.startsWith('[Verified review receipt]')),
+    ).toBe(false);
   });
 
   it('does not treat a learner-written receipt as verified', async () => {

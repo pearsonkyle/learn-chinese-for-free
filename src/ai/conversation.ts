@@ -3,7 +3,7 @@ import { DEFAULT_HISTORY_TARGET } from './browser/catalog';
 import { notWords } from './facts';
 import { attachmentTokens } from './media';
 import { learnerText } from './prompt';
-import { receiptScope } from './receiptScope';
+import { declinesTools, receiptScope } from './receiptScope';
 import { toolSpec } from './toolspec';
 import { runTool, type ToolContext, type ToolOutcome } from './tools';
 import { translationInstruction } from './translationRequest';
@@ -321,6 +321,37 @@ function previewInChat(question: string): boolean {
   return chat.test(text) && only.test(text.toLowerCase());
 }
 
+// A read-only recommendation must not open a page. If the learner explicitly
+// requests another destination in a separate clause, leave that action available.
+function defersNavigation(question: string): boolean {
+  const clauses = question
+    .replace(/“[^”]*”|「[^」]*」|『[^』]*』|"[^"\n]*"/gu, '')
+    .split(/[,.!?;:，。！？；：\n]|\s+(?:but|and)\s+/iu)
+    .map((clause) => clause.trim());
+  const denied =
+    /(?:\b(?:do not|don't|don’t|never|without)\s+(?:open(?:ing)?|navigat(?:e|ing)|start(?:ing)?\s+(?:(?:a|the|my|next)\s+)?(?:lesson|conversation))\b|(?:暂时|暫時|先)?(?:不要|别|別|不用|唔好|咪|唔使)(?:再)?(?:打开|打開|開|跳转|跳轉|进入|進入))/iu;
+  const positive =
+    /^(?:(?:please )?(?:open|go to|take me to|start|navigate to)\b|(?:请|請|帮我|幫我|唔該)?(?:直接)?(?:打开|打開|開|带我去|帶我去|进入|進入))/iu;
+  return (
+    clauses.some((clause) => denied.test(clause)) &&
+    !clauses.some((clause) => !denied.test(clause) && positive.test(clause))
+  );
+}
+
+// A single requested practice can be created once. A learner who asks for
+// several exercises still has the full tool budget.
+function requestsOnePractice(question: string): boolean {
+  const text = question.replace(/“[^”]*”|「[^」]*」|『[^』]*』|"[^"\n]*"/gu, '');
+  return (
+    /\b(?:one|single)\s+(?:[a-z]+\s+){0,5}(?:exercise|practice|drill)\b|(?:一[个個份]|單一|单一)[^。！？；\n]{0,26}(?:练习|練習|測驗|测验)/iu.test(
+      text,
+    ) &&
+    !/\b(?:another|multiple|several|two|three)\s+(?:[a-z]+\s+){0,4}(?:exercises?|practices?|drills?)\b|(?:另外|再做|再来|再嚟|多[个個份]|[两兩三四五][个個份])[^。！？；\n]{0,20}(?:练习|練習|測驗|测验)/iu.test(
+      text,
+    )
+  );
+}
+
 // Keep the requested order explicit for small models that jump straight to the familiar term.
 // Extract only individual terms. Never copy arbitrary learner instructions into the system prompt.
 function lookupOrder(question: string): string {
@@ -401,19 +432,24 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
   const question = learner.toLowerCase();
   const canRetryRead = permitsReadRetry(learner);
   const deferred = defersWrites(learner);
+  const noTools = declinesTools(learner) && options.tools.length > 0;
   const previewOnly = deferred && options.tools.some((tool) => toolSpec(tool.name)?.writes);
   const chatOnly =
-    deferred && options.tools.some((tool) => PAGE_ACTIONS.has(tool.name)) && previewInChat(learner);
-  if (previewOnly || chatOnly) {
+    options.tools.some((tool) => PAGE_ACTIONS.has(tool.name)) &&
+    ((deferred && previewInChat(learner)) || defersNavigation(learner));
+  if (previewOnly || chatOnly || noTools) {
     options = {
       ...options,
       tools: options.tools.filter(
         (tool) =>
+          !noTools &&
           !(previewOnly && toolSpec(tool.name)?.writes) &&
           !(chatOnly && PAGE_ACTIONS.has(tool.name)),
       ),
     };
   }
+  const singlePractice = requestsOnePractice(learner);
+  let practiceResult: ToolOutcome | undefined;
   let blockedPreviewAction = false;
   let missedRounds = 0;
   let interrupted = false;
@@ -422,9 +458,13 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
   const system =
     options.system +
     (toolNames.has('lookup_word') ? lookupOrder(learner) : '') +
-    (previewOnly || chatOnly
+    (previewOnly
       ? '\nThe learner requested a preview without saving. Provide it in the chat and wait for approval.'
       : '') +
+    (chatOnly
+      ? '\nThe learner asked to stay on the current page. Explain in chat without opening another page.'
+      : '') +
+    (noTools ? '\nAnswer from the conversation. The learner explicitly declined tool calls.' : '') +
     (canRetryRead
       ? '\nThe app handles one authorised retry for a temporary read failure. Use its verified result and do not repeat the read. Answer in plain language without reproducing internal receipt fields.'
       : '');
@@ -479,14 +519,22 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     const request =
       requests + 1 === maxRounds
         ? { ...options, tools: [] }
-        : failedWrites.size
-          ? { ...options, tools: options.tools.filter((t) => !failedWrites.has(t.name)) }
+        : failedWrites.size || (singlePractice && practiceResult)
+          ? {
+              ...options,
+              tools: options.tools.filter(
+                (t) =>
+                  !failedWrites.has(t.name) &&
+                  !(singlePractice && practiceResult && t.name === 'make_practice'),
+              ),
+            }
           : options;
     const attempt = { ...request, provider };
     if (
       needsCheck ||
       previewOnly ||
       chatOnly ||
+      noTools ||
       partialSave ||
       rejectedAction ||
       invalidActions.size ||
@@ -545,7 +593,14 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
       const before = ran.get(key);
       let content: string;
       const failed = failedWrites.get(call.name);
-      if (previewOnly && toolSpec(call.name)?.writes) {
+      if (noTools) {
+        blockedPreviewAction = true;
+        const reason =
+          'No tool actions were run. The learner requested an answer from the conversation.';
+        content = JSON.stringify({ error: reason });
+        summaries.push(reason);
+        assistant.content = '';
+      } else if (previewOnly && toolSpec(call.name)?.writes) {
         blockedPreviewAction = true;
         const reason =
           'Nothing was saved. The learner requested a preview and has not approved saving yet.';
@@ -554,12 +609,18 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
         assistant.content = '';
       } else if (chatOnly && PAGE_ACTIONS.has(call.name)) {
         blockedPreviewAction = true;
-        const reason = 'The page was not opened. The learner requested the preview in chat.';
+        const reason = 'The page was not opened. The learner asked to stay on the current page.';
         content = JSON.stringify({ error: reason });
         summaries.push(reason);
         assistant.content = '';
       } else if (failed) {
         content = JSON.stringify(failed.result);
+      } else if (singlePractice && practiceResult && call.name === 'make_practice') {
+        content = JSON.stringify({
+          summary: practiceResult.summary,
+          note: 'The requested exercise is already shown. Let the learner try it before creating another.',
+        });
+        assistant.content = '';
       } else if (before) {
         content = JSON.stringify({
           summary: before.summary,
@@ -587,6 +648,9 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
           options.onTool?.({ call, outcome });
           actions += 1;
           outcome = await runTool(call.name, call.arguments, options.ctx);
+        }
+        if (outcome.ok && outcome.action?.kind === 'practice' && call.name === 'make_practice') {
+          practiceResult = outcome;
         }
         if (outcome.writeFailed) failedWrites.set(call.name, outcome);
         if (toolSpec(call.name)?.writes || PAGE_ACTIONS.has(call.name)) {

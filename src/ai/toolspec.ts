@@ -169,7 +169,7 @@ export const TOOL_SPECS = [
   {
     name: 'make_practice',
     description:
-      'Show an exercise the learner can play in the chat. kind: quiz (pick the meaning), tones (pick each tone), match (words to meanings), order (put a sentence in order). Give Chinese words, or one sentence for order; the app adds readings and meanings. Without words it uses the learner’s weakest words.',
+      'Show an exercise the learner can play in the chat. kind: quiz (pick the meaning), tones (pick each tone), match (words to meanings), order (put a sentence in order). Give Chinese words, or one sentence for order; the app adds readings and meanings. Without words it uses the learner’s weakest words. After success, invite the learner to try the exercise without revealing its answers.',
     args: z.object({
       kind: z.enum(PRACTICE_KINDS),
       words: z.array(word).max(8).optional(),
