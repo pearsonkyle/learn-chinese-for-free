@@ -80,7 +80,7 @@ How the download works:
 - **Stays on this device.** The files are stored in this site's storage and
   can be deleted in Settings → AI.
 
-Both browser models use the LFM Open License v1.0. Opening the browser model list clears the retired Qwen3 0.6B download. Choose a replacement to resume chatting.
+LFM3 Omni uses the LFM Open License v1.0. Gemma 4 E2B uses Apache 2.0. Opening the browser model list clears the retired Qwen3 0.6B download. Choose a replacement to resume chatting.
 
 **Speed.** wllama uses the graphics chip (WebGPU) when the browser offers it,
 and otherwise the CPU. On the CPU, GitHub Pages allows **one thread**, because
@@ -401,6 +401,8 @@ In one offline desktop Chromium run with LFM3 1.7B, the dictionary answered that
 Choose 4K, 8K or 32K in AI settings for the assistant and Free Talk. Use 8K by default. Select 32K only with sufficient memory and a compatible model or server. The size shown on each model card is an estimate at 8K. For an external server, configure the server context separately.
 
 In 32K mode, Mo starts compacting older conversation turns near a 16K prompt estimate for browser LFM and 24K for other models, including its instructions and tool definitions. The assistant keeps recent completed tool receipts and leaves space for the current message and tool exchanges. Free Talk uses the same history target. Explicit read-only questions about the latest review receipt can use that receipt directly, so Mo needs much less history to explain the result.
+
+Our practical context target for Gemma is 24K. In a native replay of a learning workflow, Gemma correctly recalled a partial review-save receipt at 15,687, 19,323 and 23,658 prompt tokens. These are workflow-specific checks. Long-document translation at 32K remains less reliable, so the rolling history target preserves room for the current turn and helps keep routine conversations within the tested range. The 16K LFM target is provisional while its custom checkpoint is evaluated.
 
 If a dictionary or progress read fails temporarily and the learner permits a retry, Mo repeats the same read once and reports the verified result. The retry uses the existing action limit and never repeats a failed write.
 
