@@ -349,6 +349,45 @@ it('opens an explicit page locally, with undo, without asking the model', async 
   expect(useAssistant.getState().busy).toBe(false);
 });
 
+it('copies a draft locally and saves it only on explicit approval with a verified receipt', async () => {
+  const deps = { navigate: vi.fn(), currentPath: () => '/learn', locale: 'en' as const };
+  const draft = 'Title: Coffee plan\nBody: Read the notes at noon.';
+  await useAssistant
+    .getState()
+    .send(`Copy this draft to the chat as written. Do not save anything yet.\n${draft}`, deps);
+  expect(useAssistant.getState().items.at(-1)).toMatchObject({ kind: 'reply', text: draft });
+  expect(await fixtures.database.notes.count()).toBe(0);
+  await useAssistant
+    .getState()
+    .send('Save that draft now. When the save succeeds, reply only “Saved”.', deps);
+  expect(await fixtures.database.notes.toArray()).toEqual([
+    expect.objectContaining({ title: 'Coffee plan', body: 'Read the notes at noon.' }),
+  ]);
+  const state = useAssistant.getState();
+  expect(state.items.at(-1)).toMatchObject({ kind: 'reply', text: 'Saved' });
+  expect(state.history.at(-2)).toMatchObject({ role: 'tool', name: 'make_note' });
+  const action = state.items.find((item) => item.kind === 'action');
+  expect(action).toMatchObject({ kind: 'action', action: { kind: 'note' } });
+  if (action?.kind === 'action') await state.undo(action.id);
+  expect(await fixtures.database.notes.count()).toBe(0);
+  expect(script.requests).toHaveLength(0);
+});
+
+it('reports a local partial review save instead of claiming that everything was saved', async () => {
+  const deps = { navigate: vi.fn(), currentPath: () => '/learn', locale: 'en' as const };
+  await useAssistant
+    .getState()
+    .send('Save 咖啡, 霜脉匣 to review now. When the save succeeds, reply only “Saved”.', deps);
+  const state = useAssistant.getState();
+  const reply = state.items.at(-1);
+  expect(reply?.kind).toBe('reply');
+  if (reply?.kind !== 'reply') throw new Error('Expected a save receipt');
+  expect(reply.text).toContain('霜脉匣 is not in the dictionary');
+  expect(state.history.at(-2)).toMatchObject({ role: 'tool', name: 'add_to_review' });
+  expect((await fixtures.database.cards.toArray()).map((card) => card.word)).toContain('咖啡');
+  expect(script.requests).toHaveLength(0);
+});
+
 it('keeps a translation isolated and restores the exchange for the next turn', async () => {
   const deps = { navigate: vi.fn(), currentPath: () => '/learn', locale: 'en' as const };
   script.steps = [{ content: 'Hello.' }, { content: '你好。' }];

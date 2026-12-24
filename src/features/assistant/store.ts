@@ -2,6 +2,7 @@ import { recentPair, wordChoice } from './wordChoice';
 import { repeatsPhrase } from './repetition';
 import { dictionaryRequest } from './dictionaryRequest';
 import { navigationRequest } from './navigationRequest';
+import { copyDraft, explicitSaveRequest, saveReply } from './saveRequest';
 import { cantonesePractice, practicePrompt, practiceTurns } from './practicePrompt';
 import { translationRequest } from '../../ai/translationRequest';
 import { create } from 'zustand';
@@ -143,6 +144,77 @@ export const useAssistant = create<AssistantStore>()((set, get) => ({
         throw new AiError('aborted', 'Lesson settings changed');
       const ctx = toolContext(deps);
       const { track, script } = ctx.settings();
+      const localLabel =
+        deps.locale === 'en' ? 'App' : deps.locale === 'zh-Hans' ? '应用' : '應用程式';
+      const preview = task || attachments.length ? undefined : copyDraft(question);
+      if (preview !== undefined) {
+        set((now) => ({
+          history: [...now.history, asked, { role: 'assistant', content: preview }],
+          items: [
+            ...now.items,
+            {
+              id: nextId(),
+              kind: 'reply',
+              text: preview,
+              label: localLabel,
+              fallback: false,
+              check: null,
+              seconds: (Date.now() - started) / 1000,
+            },
+          ],
+        }));
+        return;
+      }
+      const save =
+        task || attachments.length
+          ? undefined
+          : explicitSaveRequest(question, get().history, toolsOff(config));
+      if (save) {
+        const call = { id: nextId(), name: save.name, arguments: JSON.stringify(save.args) };
+        const outcome = await runTool(call.name, call.arguments, ctx);
+        if (turn !== generation) return;
+        const reply = saveReply(save, outcome, deps.locale);
+        const action = outcome.action;
+        set((now) => ({
+          history: [
+            ...now.history,
+            asked,
+            { role: 'assistant', content: '', toolCalls: [call] },
+            {
+              role: 'tool',
+              name: call.name,
+              toolCallId: call.id,
+              content: JSON.stringify(outcome.result),
+            },
+            { role: 'assistant', content: reply },
+          ],
+          items: [
+            ...now.items,
+            ...(action
+              ? [
+                  {
+                    id: nextId(),
+                    kind: 'action' as const,
+                    action,
+                    summary: outcome.summary,
+                    ok: outcome.ok,
+                    ...(outcome.undo ? { undo: outcome.undo } : {}),
+                  },
+                ]
+              : []),
+            {
+              id: nextId(),
+              kind: 'reply',
+              text: reply,
+              label: localLabel,
+              fallback: false,
+              check: null,
+              seconds: (Date.now() - started) / 1000,
+            },
+          ],
+        }));
+        return;
+      }
       const destination =
         task || attachments.length ? undefined : navigationRequest(question, toolsOff(config));
       if (destination) {
