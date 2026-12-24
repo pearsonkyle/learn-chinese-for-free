@@ -189,9 +189,9 @@ it.skipIf(!url)(
         rows.push(
           await exercise(scenario, place, provider, () => Promise.resolve(dictionary), localized),
         );
+        await writeFile(file, JSON.stringify({ context: 8192, rows }, null, 2) + '\n');
       }
     }
-    await writeFile(file, JSON.stringify({ context: 8192, rows }, null, 2) + '\n');
   },
-  180_000,
+  3_600_000,
 );
