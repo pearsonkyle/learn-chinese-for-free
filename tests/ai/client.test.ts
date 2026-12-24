@@ -325,6 +325,9 @@ it('uses shorter history for browser LFM and retains each selected hard context'
   expect(conversationHistoryTarget({ ...lfm, browserModel: 'mo-gemma4-e2b-iq4-xs-v1' })).toBe(
     24576,
   );
+  expect(conversationHistoryTarget({ ...lfm, browserModel: 'mo-gemma4-e2b-iq4-xs-v2' })).toBe(
+    24576,
+  );
   expect(conversationHistoryTarget({ ...lfm, context: 4096 })).toBe(4096);
   expect(conversationHistoryTarget({ ...lfm, provider: 'server' })).toBe(24576);
 });

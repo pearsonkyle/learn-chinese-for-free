@@ -169,9 +169,13 @@ describe('catalog', () => {
   });
 
   it('pairs every experimental download with a mirror and matching projector', () => {
-    const pilots = BROWSER_MODELS;
-    expect(pilots.map((m) => m.id)).toEqual(['mo-lfm3-omni-iq4-xs-v1', 'mo-gemma4-e2b-iq4-xs-v1']);
+    const pilots = BROWSER_MODELS.filter((model) => !model.legacy);
+    expect(pilots.map((m) => m.id)).toEqual(['mo-lfm3-omni-iq4-xs-v1', 'mo-gemma4-e2b-iq4-xs-v2']);
     expect(pilots).toHaveLength(2);
+    expect(browserModel('mo-gemma4-e2b-iq4-xs-v1')).toMatchObject({
+      legacy: true,
+      revision: '0d669e0ad9493a3d92ac761c4ba7fa8ea14fe7b5',
+    });
     expect(new Set(pilots.map((model) => model.releaseTag)).size).toBe(pilots.length);
     for (const model of pilots) {
       expect(model.releaseTag).toMatch(/^mo-[a-z0-9-]+-v[0-9]+$/);

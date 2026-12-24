@@ -119,11 +119,11 @@ export function ServerSetup(): JSX.Element {
           <summary>{t.pilots}</summary>
           <p className="small muted">{t.pilotHelp}</p>
           <div className="row wrap">
-            {BROWSER_MODELS.map(({ id, repo, name }) => (
+            {BROWSER_MODELS.filter((model) => !model.legacy).map(({ id, repo, name, revision }) => (
               <a
                 key={id}
                 className="btn"
-                href={`https://huggingface.co/${repo}/blob/mo-sft-pilot/README.md`}
+                href={`https://huggingface.co/${repo}/blob/${revision}/README.md`}
                 target="_blank"
                 rel="noopener noreferrer"
               >

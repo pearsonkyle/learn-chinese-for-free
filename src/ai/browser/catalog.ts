@@ -27,6 +27,8 @@ export interface BrowserModel {
   revision: string;
   /** Optional mirror with checksums and redistribution terms. */
   releaseTag?: string;
+  /** Keep a previously downloaded version available without advertising it to new learners. */
+  legacy?: boolean;
   files: ModelFile[];
   /** Rough memory needed while it runs, in MB (weights plus an 8k context). */
   memoryMb: number;
@@ -75,8 +77,38 @@ export const BROWSER_MODELS: readonly BrowserModel[] = [
     thinkingSwitch: true,
   },
   {
+    id: 'mo-gemma4-e2b-iq4-xs-v2',
+    name: 'Gemma 4 E2B · Mo Preview v2',
+    releaseTag: 'mo-gemma-iq4xs-v2',
+    repo: 'pearsonkyle/gemma4-e2b-translator-iq4-xs-gguf',
+    revision: '8b30e587c3a92cf931df04f4eb389668f2daa552',
+    files: [
+      {
+        role: 'model',
+        path: 'Gemma-4-E2B-it-IQ4_XS.gguf',
+        size: 2642292352,
+        sha256: '8b216f3e6667ce9e05ef10f81fd2c551c2ce70c092c711461de52024f1ef1f28',
+      },
+      {
+        role: 'mmproj',
+        path: 'mmproj-Gemma-4-E2B-it-IQ4_XS-A5.gguf',
+        size: 356814688,
+        sha256: '4f600a6e367306c56d535860e03618931a5cea458d12ba4fb3357259d0ea9788',
+      },
+    ],
+    memoryMb: 4500,
+    licence: {
+      name: 'Apache 2.0',
+      url: 'https://huggingface.co/pearsonkyle/gemma4-e2b-translator-iq4-xs-gguf/blob/main/LICENSE',
+    },
+    media: ['image', 'audio'],
+    strength: 'desktop',
+    thinkingSwitch: true,
+  },
+  {
     id: 'mo-gemma4-e2b-iq4-xs-v1',
-    name: 'Gemma 4 E2B · IQ4_XS',
+    name: 'Gemma 4 E2B · IQ4_XS v1',
+    legacy: true,
     releaseTag: 'mo-gemma-iq4xs-v1',
     repo: 'pearsonkyle/gemma4-e2b-translator-iq4-xs-gguf',
     revision: '0d669e0ad9493a3d92ac761c4ba7fa8ea14fe7b5',

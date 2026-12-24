@@ -82,16 +82,16 @@ your downloaded models. Your current conversation stays in the original tab.
 
 ### Experimental models for Mo
 
-Try [Settings → AI](https://pearsonkyle.github.io/learn-chinese-for-free/me/ai). Choose LFM3 Omni for a smaller download or Gemma 4 E2B for desktop tool use. The IQ4_XS releases add a compact image and audio encoder. Each model card links to the exact prompts, outputs and file checksums.
+Try [Settings → AI](https://pearsonkyle.github.io/learn-chinese-for-free/me/ai). Choose LFM3 Omni for a smaller download or Gemma 4 E2B Preview v2 for desktop translation and tool use. Previously downloaded Gemma v1 remains usable offline. The IQ4_XS releases add a compact image and audio encoder. Each model card links to the exact prompts, outputs and file checksums.
 
-| Model                                                                                  | Decoder + encoder | MCP first actions | Download                                                                                       |
-| -------------------------------------------------------------------------------------- | ----------------: | ----------------: | ---------------------------------------------------------------------------------------------- |
-| [LFM3 Omni 2B](https://huggingface.co/pearsonkyle/lfm3-omni-2b-translator-iq4-xs-gguf) |           1.26 GB |             21/24 | [GitHub](https://github.com/pearsonkyle/learn-chinese-for-free/releases/tag/mo-lfm-iq4xs-v1)   |
-| [Gemma 4 E2B](https://huggingface.co/pearsonkyle/gemma4-e2b-translator-iq4-xs-gguf)    |           2.98 GB |             23/24 | [GitHub](https://github.com/pearsonkyle/learn-chinese-for-free/releases/tag/mo-gemma-iq4xs-v1) |
+| Model                                                                                  | Decoder + encoder |      Evaluation | Download                                                                                       |
+| -------------------------------------------------------------------------------------- | ----------------: | --------------: | ---------------------------------------------------------------------------------------------- |
+| [LFM3 Omni 2B](https://huggingface.co/pearsonkyle/lfm3-omni-2b-translator-iq4-xs-gguf) |           1.26 GB |           21/24 | [GitHub](https://github.com/pearsonkyle/learn-chinese-for-free/releases/tag/mo-lfm-iq4xs-v1)   |
+| [Gemma 4 E2B](https://huggingface.co/pearsonkyle/gemma4-e2b-translator-iq4-xs-gguf)    |           3.00 GB | 12/12 workflows | [GitHub](https://github.com/pearsonkyle/learn-chinese-for-free/releases/tag/mo-gemma-iq4xs-v2) |
 
 [Model picker on desktop](docs/images/mo-models-desktop.png) · [Model picker on mobile](docs/images/mo-models-phone.png)
 
-The [MCP v1 evaluation](eval/mcp-v1/) checks which tool and arguments a model proposes for synthetic requests in English, Mandarin and Cantonese. Scores describe a single native llama.cpp run. Download sizes exclude working memory and speech packs. [Setup and limitations](docs/ai.md#iq4_xs-pilot).
+The [MCP v1 evaluation](eval/mcp-v1/) checks which tool and arguments a model proposes for synthetic requests in English, Mandarin and Cantonese. The LFM score is from the original first-action suite. Gemma Preview v2 passed 12/12 current website workflows and improved held-out translation acceptance from 67/120 to 73/120. [Full evaluation and preview limitations](https://huggingface.co/pearsonkyle/gemma4-e2b-translator-iq4-xs-gguf). Download sizes exclude working memory and speech packs. [Setup and limitations](docs/ai.md#iq4_xs-pilot).
 
 ## Practise a sound
 

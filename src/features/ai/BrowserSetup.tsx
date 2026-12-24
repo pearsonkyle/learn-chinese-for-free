@@ -96,7 +96,7 @@ function ModelCard({ model, device }: { model: BrowserModel; device: DeviceInfo 
       <div className="row tight wrap">
         <a
           className="tap-link"
-          href={'https://huggingface.co/' + model.repo}
+          href={`https://huggingface.co/${model.repo}/blob/${model.revision}/README.md`}
           target="_blank"
           rel="noreferrer"
         >
@@ -224,6 +224,8 @@ export function BrowserSetup(): JSX.Element {
   const t = useAiMessages();
   const locale = useLocale();
   const device = useDevice();
+  const states = useModelDownloads((store) => store.states);
+  const selectedModel = useAi((store) => store.browserModel);
   const [controlled, setControlled] = useState(false);
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
@@ -275,7 +277,12 @@ export function BrowserSetup(): JSX.Element {
       <section className="stack" aria-label={t.models}>
         <h2 className="section-title">{t.models}</h2>
         <ul className="plain-list stack ai-models">
-          {BROWSER_MODELS.map((model) => (
+          {BROWSER_MODELS.filter(
+            (model) =>
+              !model.legacy ||
+              selectedModel === model.id ||
+              (states[model.id] ?? 'missing') !== 'missing',
+          ).map((model) => (
             <ModelCard key={model.id} model={model} device={device} />
           ))}
         </ul>

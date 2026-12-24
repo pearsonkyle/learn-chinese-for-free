@@ -63,10 +63,10 @@ With a voice installed, use **Read aloud** on a completed reply. It reads the Ch
 
 In a historical test on a busy desktop CPU, two cold offline runs of [LFM3 1.7B Q4_0](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF) took 139 and 146 seconds to answer a short translation request with the app tools enabled. The second test also played the Mandarin example offline. Use **Translate** for conversation. It runs recognition, translation and speech independently of the helper. The memory estimates below cover the model and can vary with context length. Other tabs, voice models and the browser itself need additional memory.
 
-| Model                 | Download      | Memory while it runs | Notes                                                     |
-| --------------------- | ------------- | -------------------- | --------------------------------------------------------- |
-| LFM3 Omni 2B (IQ4_XS) | 1.26 GB total | about 2.1 GB         | Experimental. Pictures and audio.                         |
-| Gemma 4 E2B (IQ4_XS)  | 2.98 GB total | allow 4.5 GB or more | Experimental. Prefer a desktop with at least 8 GB of RAM. |
+| Model                  | Download      | Memory while it runs | Notes                                                     |
+| ---------------------- | ------------- | -------------------- | --------------------------------------------------------- |
+| LFM3 Omni 2B (IQ4_XS)  | 1.26 GB total | about 2.1 GB         | Experimental. Pictures and audio.                         |
+| Gemma 4 E2B Preview v2 | 3.00 GB total | allow 4.5 GB or more | Experimental. Prefer a desktop with at least 8 GB of RAM. |
 
 How the download works:
 
@@ -79,6 +79,8 @@ How the download works:
   device reports too little memory or storage.
 - **Stays on this device.** The files are stored in this site's storage and
   can be deleted in Settings → AI.
+
+Gemma Preview v2 improves held-out translation acceptance from 67/120 to 73/120 and language-switch acceptance from 18/24 to 20/24. It preserves the 24K conversation history target. Download it separately in Settings → AI. An existing Gemma v1 installation remains available, and you can remove it once you have verified the new model. The preview preserves the same image and audio projector, including its known transcription limitations. See the [model card](https://huggingface.co/pearsonkyle/gemma4-e2b-translator-iq4-xs-gguf) for details and pending full calibration.
 
 LFM3 Omni uses the LFM Open License v1.0. Gemma 4 E2B uses Apache 2.0. Opening the browser model list clears the retired Qwen3 0.6B download. Choose a replacement to resume chatting.
 
