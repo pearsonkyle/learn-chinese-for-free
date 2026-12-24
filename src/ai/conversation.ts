@@ -280,6 +280,16 @@ function callKey(call: ToolCall) {
   return JSON.stringify([call.name, args]);
 }
 
+function permitsReadRetry(question: string): boolean {
+  const allowed =
+    /\b(?:retry(?: it)? once|try(?: it)? (?:again|once more|one more time))\b|(?:重[试試]|再[试試查]|再試多)一次/iu;
+  const denied =
+    /\b(?:do not|don't|don’t|never|no)\s+(?:ever\s+)?(?:retry|try)|(?:不要|别|別|唔好|咪|唔使|不用)(?:再)?(?:重[试試]|[试試查])/iu;
+  return question
+    .split(/[,.!?;，。！？；\n]/u)
+    .some((clause) => allowed.test(clause) && !denied.test(clause));
+}
+
 // Keep the requested order explicit for small models that jump straight to the familiar term.
 // Extract only individual terms. Never copy arbitrary learner instructions into the system prompt.
 function lookupOrder(question: string): string {
@@ -358,11 +368,17 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
   const lastUser = options.history.map((message) => message.role).lastIndexOf('user');
   const learner = learnerText(options.history[lastUser]?.content ?? '');
   const question = learner.toLowerCase();
+  const canRetryRead = permitsReadRetry(learner);
   let missedRounds = 0;
   let interrupted = false;
   const added: ChatMessage[] = [];
   const toolNames = new Set(options.tools.map((tool) => tool.name));
-  const system = options.system + (toolNames.has('lookup_word') ? lookupOrder(learner) : '');
+  const system =
+    options.system +
+    (toolNames.has('lookup_word') ? lookupOrder(learner) : '') +
+    (canRetryRead
+      ? '\nThe app handles one authorised retry for a temporary read failure. Use its verified result and do not repeat the read. Answer in plain language without reproducing internal receipt fields.'
+      : '');
   // Reserve space for function wrappers and punctuation in rendered schemas.
   const toolTokens =
     Math.ceil(estimateTokens(JSON.stringify(options.tools)) * 1.2) + options.tools.length * 12;
@@ -372,6 +388,7 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
   const preferredBudget = Math.max(0, Math.min(budget, compactAt - prefixTokens));
   /** Calls already run this turn, by name and arguments: a small model may repeat one. */
   const ran = new Map<string, ToolOutcome>();
+  const unresolvedReads = new Set<string>();
   const found = new Set<string>();
   // A review save changes only the matching dictionary entries.
   const lookedUp = new Map<string, string[]>();
@@ -415,7 +432,13 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
           ? { ...options, tools: options.tools.filter((t) => !failedWrites.has(t.name)) }
           : options;
     const attempt = { ...request, provider };
-    if (needsCheck || partialSave || failedWrites.size || requests + 1 === maxRounds)
+    if (
+      needsCheck ||
+      partialSave ||
+      failedWrites.size ||
+      unresolvedReads.size ||
+      requests + 1 === maxRounds
+    )
       delete attempt.onText;
     let result: ChatResult;
     try {
@@ -444,7 +467,10 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     }
     const assistant: ChatMessage = {
       role: 'assistant',
-      content: needsCheck || partialSave || failedWrites.size ? '' : result.content,
+      content:
+        needsCheck || partialSave || failedWrites.size || unresolvedReads.size
+          ? ''
+          : result.content,
       toolCalls: result.toolCalls,
     };
     added.push(assistant);
@@ -464,7 +490,9 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
       } else if (before) {
         content = JSON.stringify({
           summary: before.summary,
-          note: 'You already did this. Now answer the learner in words.',
+          note: before.retryableRead
+            ? 'No more retries are available. Report the recorded read failure.'
+            : 'You already did this. Now answer the learner in words.',
         });
       } else if (term && missedRounds >= 2 && !namedTerm(question, term)) {
         // Preserve explicit lists and fallback actions. Stop invented variants after two empty rounds.
@@ -474,10 +502,21 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
       } else {
         fresh += 1;
         const reason = 'This action is unavailable for this request.';
-        const outcome: ToolOutcome = offered.some((tool) => tool.name === call.name)
+        let outcome: ToolOutcome = offered.some((tool) => tool.name === call.name)
           ? await runTool(call.name, call.arguments, options.ctx)
           : { ok: false, summary: reason, result: { error: reason } };
+        const attemptedRetry =
+          canRetryRead &&
+          outcome.retryableRead === true &&
+          actions < MAX_ACTIONS &&
+          !options.signal?.aborted;
+        if (attemptedRetry) {
+          options.onTool?.({ call, outcome });
+          actions += 1;
+          outcome = await runTool(call.name, call.arguments, options.ctx);
+        }
         if (outcome.writeFailed) failedWrites.set(call.name, outcome);
+        if (outcome.retryableRead || (attemptedRetry && !outcome.ok)) unresolvedReads.add(key);
         if (outcome.ok && outcome.action?.kind === 'added') {
           const data = outcome.result as {
             added: string[];
@@ -515,7 +554,22 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
         ran.set(key, outcome);
         summaries.push(outcome.summary);
         options.onTool?.({ call, outcome });
-        content = JSON.stringify(outcome.result);
+        if (attemptedRetry || outcome.retryableRead) {
+          const details =
+            outcome.result && typeof outcome.result === 'object' && !Array.isArray(outcome.result)
+              ? outcome.result
+              : { result: outcome.result };
+          content = JSON.stringify({
+            ...details,
+            retryAttempted: attemptedRetry,
+            retryable: false,
+            next: outcome.ok
+              ? 'The read succeeded. Explain the result naturally without repeating the read or listing receipt fields.'
+              : 'No retry is available. Report the read failure.',
+          });
+        } else {
+          content = JSON.stringify(outcome.result);
+        }
         toolResults.push(content);
       }
       added.push({ role: 'tool', toolCallId: call.id, name: call.name, content });
@@ -538,6 +592,7 @@ export async function runTurn(options: TurnOptions): Promise<TurnResult> {
     partialSave ||
     echoesHeadword(answer, found) ||
     failedWrites.size > 0 ||
+    unresolvedReads.size > 0 ||
     (isEmptyReply(answer, toolNames) && summaries.length > 0);
   const reply = fallback ? [...new Set(summaries)].join(' ') : answer;
   added.push({ role: 'assistant', content: reply });

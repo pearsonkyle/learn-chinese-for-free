@@ -155,6 +155,97 @@ describe('runTurn', () => {
     expect(repeat?.content).toMatch(/You already did this/);
   });
 
+  it.each([
+    'Look up 咖啡. If the dictionary is busy, retry once.',
+    '查一下咖啡。如果词库暂时忙，可以再查一次。',
+    '幫我查咖啡，如果字典忙緊，可以再試一次。',
+  ])('permits one transient read retry when requested in %s', async (question) => {
+    const lookup = vi
+      .spyOn(ctx, 'dictionary')
+      .mockRejectedValueOnce(new Error('Dictionary temporarily busy.'));
+    const again = { toolCalls: [call('lookup_word', { word: '咖啡' })] };
+    const events: ToolEvent[] = [];
+    const result = await turn(
+      scripted([again, { content: '咖啡 (kāfēi) means coffee.' }]),
+      question,
+      events,
+    );
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(events.map((event) => event.outcome.ok)).toEqual([false, true]);
+    expect(result.toolResults[0]).toContain('"retryAttempted":true');
+    expect(result.toolResults[0]).toContain('"retryable":false');
+    expect(result.rounds).toBe(2);
+    expect(result.reply).toContain('coffee');
+  });
+
+  it('blocks a third read after the single permitted retry also fails', async () => {
+    const lookup = vi
+      .spyOn(ctx, 'dictionary')
+      .mockRejectedValue(new Error('Dictionary temporarily busy.'));
+    const again = { toolCalls: [call('lookup_word', { word: '咖啡' })] };
+    const events: ToolEvent[] = [];
+    const result = await turn(
+      scripted([again, again, again]),
+      'Look up 咖啡. Retry once if busy.',
+      events,
+    );
+    expect(lookup).toHaveBeenCalledTimes(2);
+    expect(events).toHaveLength(2);
+    expect(result.toolResults[0]).toContain('"retryAttempted":true');
+    expect(result.toolResults[0]).toContain('"retryable":false');
+    expect(result.reply).toContain('temporarily busy');
+    expect(result.fallback).toBe(true);
+  });
+
+  it.each([
+    'Look up 咖啡. If busy, do not retry.',
+    '查一下咖啡。词库忙的话别再查一次。',
+    '幫我查咖啡，字典忙緊就唔好再試一次。',
+  ])('keeps read retries disabled without authorization in %s', async (question) => {
+    const lookup = vi
+      .spyOn(ctx, 'dictionary')
+      .mockRejectedValueOnce(new Error('Dictionary temporarily busy.'));
+    const again = { toolCalls: [call('lookup_word', { word: '咖啡' })] };
+    const events: ToolEvent[] = [];
+    const result = await turn(scripted([again, again]), question, events);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(events).toHaveLength(1);
+    expect(result.toolResults[0]).toContain('"retryable":false');
+    expect(result.fallback).toBe(true);
+  });
+
+  it('does not retry an ordinary dictionary miss even when a temporary retry is permitted', async () => {
+    const lookup = vi.spyOn(ctx, 'dictionary');
+    const again = { toolCalls: [call('lookup_word', { word: 'zzqvx' })] };
+    const result = await turn(
+      scripted([again, again]),
+      'Look up zzqvx. Retry once if the dictionary is busy.',
+    );
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(result.reply).toContain('Nothing in the dictionary');
+  });
+
+  it('reports the verified failure if the model invents a result after an unavailable read', async () => {
+    vi.spyOn(ctx, 'dictionary').mockRejectedValueOnce(new Error('Dictionary temporarily busy.'));
+    const provider = scripted([
+      { toolCalls: [call('lookup_word', { word: '咖啡' })] },
+      { content: 'I found the word. 咖啡 means coffee.' },
+    ]);
+    const result = await runTurn({
+      provider,
+      system: 'You help.',
+      history: [{ role: 'user', content: 'Look up 咖啡. Do not retry.' }],
+      tools: toolDefinitions('app'),
+      ctx,
+      context: 8192,
+      onText: vi.fn(),
+    });
+    expect(result.reply).toBe('Dictionary temporarily busy.');
+    expect(result.fallback).toBe(true);
+    expect(provider.requests[0]?.onText).toBeDefined();
+    expect(provider.requests[1]?.onText).toBeUndefined();
+  });
+
   it('stops an empty lookup repeated with different casing, spaces and extra fields', async () => {
     const provider = scripted([
       { toolCalls: [call('lookup_word', { word: 'zzqvx' })] },

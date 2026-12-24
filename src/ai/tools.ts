@@ -67,6 +67,8 @@ export interface ToolOutcome {
   result: unknown;
   /** Storage may have partially succeeded. Never automatically retry this write. */
   writeFailed?: boolean;
+  /** A read-only handler failed temporarily and may safely be attempted again. */
+  retryableRead?: boolean;
   /** Only a completed dictionary search with no matches, never a validation or storage error. */
   lookupMiss?: boolean;
   action?: ToolAction;
@@ -130,6 +132,24 @@ export function unconfirmedWrite(name: string): ToolOutcome {
 
 function fail(message: string, extra: Record<string, unknown> = {}): ToolOutcome {
   return { ok: false, summary: message, result: { error: message, ...extra } };
+}
+
+const RETRYABLE_READS = new Set([
+  'lookup_word',
+  'explain_text',
+  'check_sentence',
+  'progress_summary',
+  'next_step',
+]);
+
+function temporaryReadFailure(name: string, error: unknown): boolean {
+  return (
+    RETRYABLE_READS.has(name) &&
+    error instanceof Error &&
+    (error.name === 'TimeoutError' ||
+      error.name === 'NetworkError' ||
+      /temporarily (?:busy|unavailable)|timed out/i.test(error.message))
+  );
 }
 
 /** A successful outcome; the summary goes first in what the model reads. */
@@ -738,6 +758,9 @@ export async function runTool(
     )(parsed.data, ctx);
   } catch (error) {
     if (spec.writes) return unconfirmedWrite(name);
-    return fail(error instanceof Error ? error.message : 'The tool failed.');
+    const message = error instanceof Error ? error.message : 'The tool failed.';
+    return temporaryReadFailure(name, error)
+      ? { ...fail(message, { retryable: true }), retryableRead: true }
+      : fail(message);
   }
 }

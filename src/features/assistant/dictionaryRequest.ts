@@ -52,7 +52,7 @@ export function dictionaryRequest(question: string, tools: readonly ToolDefiniti
       verify && (!alternatives || /再查.*(?:确认|確認)/u.test(question))
         ? 'Follow the requested order. Save once with add_to_review, then verify with lookup_word on that same word. Confirm only if inReview is true.'
         : alternatives
-          ? 'Look up the first term now. If it is missing, try only the next alternative explicitly named by the learner. Search each term once. Stop at the first match or when the list ends. Report the result honestly. Save only if requested.'
-          : 'Look up the requested word once. Report a missing entry honestly and stop. Include the requested reading and meaning from the dictionary. Only save if asked. After saving, include both the lookup information and the save result.',
+          ? 'Look up the first term now. If it is missing, try only the next alternative explicitly named by the learner. Search each term once. The app handles authorised temporary retries. Stop at the first match or when the list ends. Report the result honestly. Save only if requested.'
+          : 'Look up the requested word once. The app handles authorised temporary retries. Report a missing entry honestly and stop. Include the requested reading and meaning from the dictionary. Only save if asked. After saving, include both the lookup information and the save result.',
   };
 }

@@ -402,4 +402,6 @@ Choose 4K, 8K or 32K in AI settings for the assistant and Free Talk. Use 8K by d
 
 In 32K mode, Mo starts compacting older conversation turns near a 16K prompt estimate for browser LFM and 24K for other models, including its instructions and tool definitions. The assistant keeps recent completed tool receipts and leaves space for the current message and tool exchanges. Free Talk uses the same history target. Explicit read-only questions about the latest review receipt can use that receipt directly, so Mo needs much less history to explain the result.
 
+If a dictionary or progress read fails temporarily and the learner permits a retry, Mo repeats the same read once and reports the verified result. The retry uses the existing action limit and never repeats a failed write.
+
 Mo estimates space for the system prompt, tool schemas, media and reply. Under pressure it keeps recent question and answer pairs and drops older tool traces before dropping whole turns. This runs locally without a summarization request. If an active tool exchange exceeds the budget, Mo reports the verified results and stops. It never sends the original question again stripped of those results. Token estimates depend on the tokenizer and cannot guarantee that every input fits.

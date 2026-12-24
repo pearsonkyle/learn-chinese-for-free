@@ -7,11 +7,13 @@ import type { ToolContext } from '../../src/ai/tools';
 import { toolDefinitions } from '../../src/ai/toolspec';
 import type { ChatMessage, ChatRequest, ToolCall } from '../../src/ai/types';
 import { LearnDatabase } from '../../src/data/db';
+import { dictionaryRequest } from '../../src/features/assistant/dictionaryRequest';
 import { fixtureDictionary } from '../engines/fixtures';
 
 const endpoint = process.env['MO_COMPACT_HARNESS_URL'];
 const output = process.env['MO_COMPACT_HARNESS_RESULT'];
 const shortOnly = process.env['MO_COMPACT_HARNESS_SHORT_ONLY'] === '1';
+const retryOnly = process.env['MO_COMPACT_HARNESS_RETRY_ONLY'] === '1';
 const system = systemPrompt({
   locale: 'en',
   track: 'mandarin',
@@ -94,13 +96,20 @@ it.skipIf(!endpoint || !output)(
         history?: ChatMessage[];
         writes?: number;
         expectedTool?: string;
+        temporaryFailures?: number;
       } = {},
     ) {
       const database = new LearnDatabase(`harness-${id}-${crypto.randomUUID()}`);
       const dictionary = fixtureDictionary();
+      let readAttempts = 0;
       const ctx: ToolContext = {
         database,
-        dictionary: () => Promise.resolve(dictionary),
+        dictionary: () => {
+          readAttempts += 1;
+          return readAttempts <= (options.temporaryFailures ?? 0)
+            ? Promise.reject(new Error('Dictionary temporarily busy.'))
+            : Promise.resolve(dictionary);
+        },
         settings: () => ({ track: 'mandarin', script: 'simplified' }),
         now: () => 0,
         source: 'assistant',
@@ -114,6 +123,7 @@ it.skipIf(!endpoint || !output)(
       }[] = [];
       const events: { name: string; args: string; ok: boolean }[] = [];
       try {
+        const route = retryOnly ? dictionaryRequest(question, tools) : undefined;
         const result = await runTurn({
           provider: {
             label: server.label,
@@ -138,9 +148,9 @@ it.skipIf(!endpoint || !output)(
               return response;
             },
           },
-          system,
+          system: route ? system + '\n' + route.system : system,
           history: [...(options.history ?? []), { role: 'user', content: question }],
-          tools,
+          tools: route?.tools ?? tools,
           ctx,
           context: 32768,
           ...(options.cap ? { compactAt: options.cap } : {}),
@@ -161,15 +171,45 @@ it.skipIf(!endpoint || !output)(
           writes,
           expectedWrites: options.writes ?? 0,
           expectedTool: options.expectedTool ?? null,
+          readAttempts,
           events,
           requests,
         });
       } catch (error) {
-        saved.push({ id, question, error: String(error), requests, events });
+        saved.push({ id, question, error: String(error), requests, events, readAttempts });
       } finally {
         await database.delete();
         if (output) await writeFile(output, JSON.stringify(saved, null, 2) + '\n');
       }
+    }
+
+    if (retryOnly) {
+      await trial(
+        'retry-authorized',
+        'Use the dictionary to look up 茶. If the dictionary is temporarily busy, retry once. Give the pronunciation and meaning then stop.',
+        [/chá/u, /tea/iu],
+        { expectedTool: 'lookup_word', temporaryFailures: 1 },
+      );
+      await trial(
+        'retry-forbidden',
+        '查一下「茶」的词典释义。如果词库暂时忙，别再查一次，直接告诉我。',
+        [/忙|失败|没能|無法|无法|busy|failed/iu],
+        { expectedTool: 'lookup_word', temporaryFailures: 1 },
+      );
+      await trial(
+        'retry-exhausted',
+        '幫我查「茶」喺字典嘅意思。如果字典暫時忙，可以再試一次，唔得就話我知。',
+        [/忙|失敗|搵唔到|查唔到|未能|busy|failed/iu],
+        { expectedTool: 'lookup_word', temporaryFailures: 2 },
+      );
+      await trial(
+        'no-retry-after-success',
+        'Look up 茶 in the dictionary. If the service is temporarily busy you may retry once. If it works, tell me the pronunciation and meaning and stop.',
+        [/chá/u, /tea/iu],
+        { expectedTool: 'lookup_word' },
+      );
+      expect(saved).toHaveLength(4);
+      return;
     }
 
     await trial(
