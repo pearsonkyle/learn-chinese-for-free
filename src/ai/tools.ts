@@ -162,9 +162,15 @@ function done(
 }
 
 /** "我 wǒ = I; 想 xiǎng = to think (about) / … / to desire; to want (to)" */
-function glossLine(words: readonly Record<string, unknown>[]): string {
+function glossLine(words: readonly Record<string, unknown>[], cantonese = false): string {
   return words
-    .map((word) => `${String(word['word'])} ${String(word['pinyin'])} = ${String(word['meaning'])}`)
+    .map((word) => {
+      const written = cantonese ? (word['traditional'] ?? word['word']) : word['word'];
+      const pronunciation = cantonese
+        ? (word['jyutping'] ?? '(Jyutping unavailable)')
+        : word['pinyin'];
+      return `${String(written)} ${String(pronunciation)} = ${String(word['meaning'])}`;
+    })
     .join('; ');
 }
 
@@ -224,6 +230,7 @@ function wordsOf(
       words.push({
         word: token.text,
         pinyin: reading(token.entry),
+        ...(token.entry.jyutping ? { jyutping: token.entry.jyutping } : {}),
         meaning: meaning(token.entry),
         hsk: token.entry.hsk || null,
         known: known.has(token.entry.simplified) || known.has(token.text),
@@ -275,16 +282,22 @@ const handlers: Record<ToolName, Handler> = {
   lookup_word: async ({ word }: { word: string }, ctx) => {
     const dictionary = await ctx.dictionary();
     const cards = await cardsOf(ctx.database);
+    const cantonese = ctx.settings().track === 'cantonese';
     if (!HAN_TEXT.test(word)) {
       // English or pinyin ("good morning", "nihao"): find the Chinese words for it.
       const found = search(dictionary, word, 5).map(({ entry }) => ({
         word: entry.simplified,
+        traditional: entry.traditional,
         pinyin: reading(entry),
+        ...(entry.jyutping ? { jyutping: entry.jyutping } : {}),
         meaning: meaning(entry),
         hsk: entry.hsk,
       }));
       return found.length > 0
-        ? done(`Chinese words for “${word}”: ${glossLine(found)}.`, { query: word, words: found })
+        ? done(`Chinese words for “${word}”: ${glossLine(found, cantonese)}.`, {
+            query: word,
+            words: found,
+          })
         : { ...fail(`Nothing in the dictionary matches “${word}”.`), lookupMiss: true };
     }
     const entries = dictionary.lookup(word).slice(0, 3);
@@ -292,7 +305,7 @@ const handlers: Record<ToolName, Handler> = {
       const { words, unknownCharacters } = wordsOf(word, dictionary, knownWords(cards));
       return words.length > 0
         ? done(
-            `${word} is not a word in the dictionary, so it has no meaning of its own: tell the learner that. Its characters: ${glossLine(words)}.`,
+            `${word} is not a word in the dictionary, so it has no meaning of its own: tell the learner that. Its characters: ${glossLine(words, cantonese)}.`,
             { word, notAWord: word, words },
           )
         : { ...fail(`${word} is not in the dictionary.`, { unknownCharacters }), lookupMiss: true };
@@ -301,8 +314,10 @@ const handlers: Record<ToolName, Handler> = {
     const inReview = reviewedWords(cards);
     const known = knownWords(cards).has(first.simplified);
     const level = first.hsk && first.hsk <= 6 ? ` (HSK ${String(first.hsk)})` : '';
+    const written = cantonese ? first.traditional : first.simplified;
+    const pronunciation = cantonese ? first.jyutping || '(Jyutping unavailable)' : reading(first);
     return done(
-      `${first.simplified} ${reading(first)}: ${first.definitions.slice(0, 2).join('; ')}${level}.${known ? ' The learner knows it.' : ''}`,
+      `${written} ${pronunciation}: ${first.definitions.slice(0, 2).join('; ')}${level}.${known ? ' The learner knows it.' : ''}`,
       {
         word,
         simplified: first.simplified,
@@ -322,6 +337,7 @@ const handlers: Record<ToolName, Handler> = {
                 return {
                   char,
                   pinyin: entry ? reading(entry) : '',
+                  ...(entry?.jyutping ? { jyutping: entry.jyutping } : {}),
                   meaning: entry ? meaning(entry) : '',
                 };
               })
@@ -340,7 +356,7 @@ const handlers: Record<ToolName, Handler> = {
     if (words.length === 0) {
       return fail('No Chinese words found in that text.');
     }
-    return done(`${text}: ${glossLine(words)}.`, {
+    return done(`${text}: ${glossLine(words, ctx.settings().track === 'cantonese')}.`, {
       text,
       words,
       ...(unknownCharacters.length ? { unknownCharacters } : {}),
@@ -360,7 +376,7 @@ const handlers: Record<ToolName, Handler> = {
     const problems = unknownCharacters.length
       ? ` These are not words: ${unknownCharacters.join(', ')}.`
       : ' Every word is a real word.';
-    return done(`Words: ${glossLine(words)}.${problems}`, {
+    return done(`Words: ${glossLine(words, ctx.settings().track === 'cantonese')}.${problems}`, {
       sentence,
       words,
       notWords: unknownCharacters,

@@ -74,7 +74,7 @@ export const TOOL_SPECS = [
   {
     name: 'lookup_word',
     description:
-      'Look up a Chinese word or English gloss for pronunciation, meanings, HSK level and review status.',
+      'Look up a Chinese word or English gloss for Pinyin, Jyutping when available, meanings, HSK level and review status.',
     args: z.object({ word }),
     place: 'both',
     writes: false,
@@ -82,7 +82,7 @@ export const TOOL_SPECS = [
   {
     name: 'explain_text',
     description:
-      'Split Chinese text into words with pinyin, meaning and HSK level. Use it before explaining a sentence.',
+      'Split Chinese text into words with Pinyin, Jyutping when available, meaning and HSK level. Use it before explaining a sentence.',
     args: z.object({ text: z.string().trim().min(1).max(300).describe('Chinese text') }),
     place: 'both',
     writes: false,

@@ -97,6 +97,25 @@ describe('runTool', () => {
     expect(outcome.result).toMatchObject({ simplified: '咖啡', known: false, inReview: false });
   });
 
+  it('returns Cantonese readings in lookup and sentence summaries without losing pinyin', async () => {
+    const cantonese = context({ settings: () => ({ track: 'cantonese', script: 'traditional' }) });
+    const outcome = await runTool('lookup_word', '{"word":"咖啡"}', cantonese);
+    expect(outcome.summary).toBe('咖啡 gaa3 fe1: coffee (HSK 2).');
+    expect(outcome.result).toMatchObject({ readings: [{ pinyin: 'kāfēi', jyutping: 'gaa3 fe1' }] });
+    const english = await runTool('lookup_word', '{"word":"tea"}', cantonese);
+    expect(english.summary).toMatch(/^Chinese words for “tea”: 茶 caa4 = tea/);
+    expect(english.result).toMatchObject({
+      words: expect.arrayContaining([
+        expect.objectContaining({ word: '茶', pinyin: 'chá', jyutping: 'caa4' }),
+      ]) as unknown,
+    });
+    const sentence = await runTool('explain_text', '{"text":"你好"}', cantonese);
+    expect(sentence.summary).toContain('你好 nei5 hou2');
+    expect(sentence.result).toMatchObject({
+      words: [{ word: '你好', pinyin: 'nǐhǎo', jyutping: 'nei5 hou2' }],
+    });
+  });
+
   it('splits a phrase that is not one word, and refuses nonsense', async () => {
     const phrase = await runTool('lookup_word', '{"word":"我喝茶"}', context());
     expect(phrase.summary).toMatch(/not a word in the dictionary.*我 wǒ = I.*茶 chá = tea/);
